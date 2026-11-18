@@ -5,6 +5,7 @@ import type { TtlCache } from './cache.js';
 import { createTtlCache } from './cache.js';
 import type { Providers } from './providers/index.js';
 import { registerVercel } from './routes/vercel.js';
+import { registerSupabase } from './routes/supabase.js';
 
 export interface BuildAppOptions {
   config: Config;
@@ -24,6 +25,7 @@ export function buildApp({
   app.get('/api/health', async () => ({ ok: true }));
 
   registerVercel(app, { config, cache, providers });
+  registerSupabase(app, { config, cache, providers });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof UpstreamError) {

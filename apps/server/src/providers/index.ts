@@ -8,6 +8,7 @@ import type { TtlCache } from '../cache.js';
 import type { Config } from '../env.js';
 import { fetchJson, UpstreamError } from '../fetcher.js';
 import { getVercelProjects } from './vercel.js';
+import { getSupabaseProjects } from './supabase.js';
 
 export interface Providers {
   vercel(): Promise<VercelProjectRow[]>;
@@ -28,7 +29,7 @@ export function createProviders(config: Config, _cache: TtlCache): Providers {
         ...(config.vercelTeamId ? { teamId: config.vercelTeamId } : {}),
         fetchJson,
       }),
-    supabase: async () => notImplemented(),
+    supabase: () => getSupabaseProjects({ token: config.supabaseToken, fetchJson }),
     cloudflare: async () => notImplemented(),
     domains: async () => notImplemented(),
   };
