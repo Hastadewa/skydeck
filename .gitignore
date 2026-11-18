@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+domains.json
+*.log
+.DS_Store
+.superpowers

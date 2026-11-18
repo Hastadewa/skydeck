@@ -1,0 +1,17 @@
+{
+  "name": "skydeck",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @skydeck/server --filter @skydeck/web dev",
+    "build": "pnpm --filter @skydeck/shared build && pnpm --filter @skydeck/web build && pnpm --filter @skydeck/server build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
