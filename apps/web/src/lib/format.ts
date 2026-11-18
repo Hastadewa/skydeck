@@ -45,3 +45,47 @@ export function formatDate(iso: string | null): string {
     year: 'numeric',
   }).format(date);
 }
+
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
+
+export function formatBytes(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value < 0) return '—';
+
+  let scaled = value;
+  let unit = 0;
+  while (scaled >= 1024 && unit < BYTE_UNITS.length - 1) {
+    scaled /= 1024;
+    unit += 1;
+  }
+
+  const maximumFractionDigits = unit === 0 || scaled >= 100 ? 0 : 1;
+  const formatted = new Intl.NumberFormat('id-ID', { maximumFractionDigits }).format(scaled);
+  return `${formatted} ${BYTE_UNITS[unit] ?? 'B'}`;
+}
+
+export function formatUptime(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return '—';
+
+  const total = Math.floor(seconds);
+  if (total < 60) return '<1 mnt';
+
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+
+  if (days > 0) return hours > 0 ? `${days} hari ${hours} jam` : `${days} hari`;
+  if (hours > 0) return minutes > 0 ? `${hours} jam ${minutes} mnt` : `${hours} jam`;
+  return `${minutes} mnt`;
+}
+
+export function usedPercent(used: number, total: number): number | null {
+  if (!Number.isFinite(used) || !Number.isFinite(total) || total <= 0) return null;
+  return Math.min(100, Math.max(0, Math.round((used / total) * 100)));
+}
+
+export function usageTone(percent: number | null): Tone {
+  if (percent === null || !Number.isFinite(percent)) return 'unknown';
+  if (percent < 70) return 'ok';
+  if (percent < 90) return 'warn';
+  return 'danger';
+}
