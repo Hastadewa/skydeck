@@ -9,6 +9,7 @@ import type { Config } from '../env.js';
 import { fetchJson, UpstreamError } from '../fetcher.js';
 import { getVercelProjects } from './vercel.js';
 import { getSupabaseProjects } from './supabase.js';
+import { getCloudflareInventory } from './cloudflare.js';
 
 export interface Providers {
   vercel(): Promise<VercelProjectRow[]>;
@@ -30,7 +31,7 @@ export function createProviders(config: Config, _cache: TtlCache): Providers {
         fetchJson,
       }),
     supabase: () => getSupabaseProjects({ token: config.supabaseToken, fetchJson }),
-    cloudflare: async () => notImplemented(),
+    cloudflare: () => getCloudflareInventory({ token: config.cloudflareToken, fetchJson }),
     domains: async () => notImplemented(),
   };
 }

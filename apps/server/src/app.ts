@@ -6,6 +6,7 @@ import { createTtlCache } from './cache.js';
 import type { Providers } from './providers/index.js';
 import { registerVercel } from './routes/vercel.js';
 import { registerSupabase } from './routes/supabase.js';
+import { registerCloudflare } from './routes/cloudflare.js';
 
 export interface BuildAppOptions {
   config: Config;
@@ -26,6 +27,7 @@ export function buildApp({
 
   registerVercel(app, { config, cache, providers });
   registerSupabase(app, { config, cache, providers });
+  registerCloudflare(app, { config, cache, providers });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof UpstreamError) {
