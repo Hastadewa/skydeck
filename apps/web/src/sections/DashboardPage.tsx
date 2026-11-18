@@ -7,6 +7,7 @@ import { DonutChart } from '../components/DonutChart.js';
 import { SectionError } from '../components/States.js';
 import { attentionItems, summarize } from '../lib/aggregate.js';
 import { useUi } from '../lib/ui.js';
+import { ServerSection } from './ServerSection.js';
 
 function okData<T>(response: ApiResponse<T> | undefined): T | null {
   return response?.ok ? response.data : null;
@@ -150,43 +151,47 @@ export function DashboardPage(): ReactNode {
           ) : (
             <div className="card px-4 py-5 text-[13px] text-muted">Memeriksa semua platform…</div>
           )}
-
-          <div className="grid gap-3 lg:grid-cols-2">
-            <section className="card px-4 py-3.5">
-              <h2 className="mb-4 text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
-                Status deploy
-              </h2>
-              {vRows ? (
-                <DonutChart
-                  segments={deploySegments}
-                  centerLabel="project Vercel"
-                  centerValue={vRows.length}
-                />
-              ) : (
-                <p className="py-8 text-center text-[12.5px] text-muted">Menunggu data Vercel…</p>
-              )}
-            </section>
-
-            <section className="card px-4 py-3.5">
-              <h2 className="mb-4 text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
-                Kedaluwarsa domain
-              </h2>
-              {dRows ? (
-                <BarList
-                  items={[
-                    { label: '< 30 hari', value: summary.domainBuckets.under30, tone: 'danger' },
-                    { label: '30–60 hari', value: summary.domainBuckets.mid, tone: 'warn' },
-                    { label: '> 60 hari', value: summary.domainBuckets.far, tone: 'ok' },
-                    { label: 'tidak diketahui', value: summary.domainBuckets.unknown, tone: 'unknown' },
-                  ]}
-                />
-              ) : (
-                <p className="py-8 text-center text-[12.5px] text-muted">Menunggu data domain…</p>
-              )}
-            </section>
-          </div>
         </>
       )}
+
+      <ServerSection />
+
+      {!nothingLoaded && !allFailed ? (
+        <div className="grid gap-3 lg:grid-cols-2">
+          <section className="card px-4 py-3.5">
+            <h2 className="mb-4 text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+              Status deploy
+            </h2>
+            {vRows ? (
+              <DonutChart
+                segments={deploySegments}
+                centerLabel="project Vercel"
+                centerValue={vRows.length}
+              />
+            ) : (
+              <p className="py-8 text-center text-[12.5px] text-muted">Menunggu data Vercel…</p>
+            )}
+          </section>
+
+          <section className="card px-4 py-3.5">
+            <h2 className="mb-4 text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+              Kedaluwarsa domain
+            </h2>
+            {dRows ? (
+              <BarList
+                items={[
+                  { label: '< 30 hari', value: summary.domainBuckets.under30, tone: 'danger' },
+                  { label: '30–60 hari', value: summary.domainBuckets.mid, tone: 'warn' },
+                  { label: '> 60 hari', value: summary.domainBuckets.far, tone: 'ok' },
+                  { label: 'tidak diketahui', value: summary.domainBuckets.unknown, tone: 'unknown' },
+                ]}
+              />
+            ) : (
+              <p className="py-8 text-center text-[12.5px] text-muted">Menunggu data domain…</p>
+            )}
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

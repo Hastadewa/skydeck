@@ -4,6 +4,7 @@ import type {
   CloudflareInventory,
   DomainRow,
   SupabaseProjectRow,
+  SystemMetrics,
   VercelProjectRow,
 } from '@skydeck/shared';
 import { fetchApi } from './client.js';
@@ -40,3 +41,13 @@ export const useSupabase = (force: boolean) =>
 export const useCloudflare = (force: boolean) =>
   shape<CloudflareInventory>(useApi('cloudflare', force));
 export const useDomains = (force: boolean) => shape<DomainRow[]>(useApi('domains', force));
+
+export function useSystem() {
+  return useQuery({
+    queryKey: ['system'],
+    queryFn: () => fetchApi<SystemMetrics>('/api/system'),
+    refetchInterval: 5000,
+    staleTime: 0,
+    retry: false,
+  });
+}
