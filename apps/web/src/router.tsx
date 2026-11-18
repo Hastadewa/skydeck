@@ -1,5 +1,6 @@
 import { createRoute, createRouter, redirect } from '@tanstack/react-router';
 import { rootRoute } from './routes/root.js';
+import { loginRoute } from './routes/login.js';
 import { dashboardRoute } from './routes/dashboard.js';
 import { vercelRoute } from './routes/vercel.js';
 import { supabaseRoute } from './routes/supabase.js';
@@ -16,6 +17,7 @@ const indexRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  loginRoute,
   dashboardRoute,
   vercelRoute,
   supabaseRoute,

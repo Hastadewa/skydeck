@@ -1,9 +1,14 @@
 import type { ReactNode } from 'react';
-import { Outlet, createRootRoute } from '@tanstack/react-router';
+import { Outlet, createRootRoute, redirect, useRouterState } from '@tanstack/react-router';
+import { fetchSession } from '../api/auth.js';
 import { Appbar } from '../components/Appbar.js';
 import { Sidebar } from '../components/Sidebar.js';
+import { queryClient } from '../lib/queryClient.js';
 
 export function RootLayout(): ReactNode {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  if (pathname === '/login') return <Outlet />;
+
   return (
     <div className="flex min-h-screen">
       <Sidebar />
@@ -17,4 +22,20 @@ export function RootLayout(): ReactNode {
   );
 }
 
-export const rootRoute = createRootRoute({ component: RootLayout });
+export const rootRoute = createRootRoute({
+  beforeLoad: async ({ location }) => {
+    const session = await queryClient.ensureQueryData({
+      queryKey: ['session'],
+      queryFn: fetchSession,
+      staleTime: 60_000,
+    });
+
+    if (location.pathname === '/login') {
+      if (session.authenticated) throw redirect({ to: '/dashboard' });
+      return;
+    }
+
+    if (!session.authenticated) throw redirect({ to: '/login' });
+  },
+  component: RootLayout,
+});

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
 import type { Config } from '../env.js';
 import type { Providers } from '../providers/index.js';
+import { signSession } from '../auth/session.js';
 
 const config: Config = {
   port: 3000,
@@ -28,6 +29,13 @@ const providers: Providers = {
   domains: async () => [],
 };
 
+const headers = {
+  cookie: `sd_session=${signSession(
+    { sub: 'admin', exp: Math.floor(Date.now() / 1000) + 60 },
+    config.authSecret,
+  )}`,
+};
+
 describe('GET /api/domains', () => {
   it('memasukkan zone Cloudflare walau domains.json tidak ada', async () => {
     const app = buildApp({
@@ -36,7 +44,7 @@ describe('GET /api/domains', () => {
       lookup: async () => ({ expiresAt: null, registrar: null, source: 'whois' }),
     });
 
-    const res = await app.inject({ method: 'GET', url: '/api/domains' });
+    const res = await app.inject({ method: 'GET', url: '/api/domains', headers });
     const body = res.json();
 
     expect(res.statusCode).toBe(200);

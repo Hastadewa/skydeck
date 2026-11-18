@@ -8,6 +8,8 @@ import { registerVercel } from './routes/vercel.js';
 import { registerSupabase } from './routes/supabase.js';
 import { registerCloudflare } from './routes/cloudflare.js';
 import { registerDomains } from './routes/domains.js';
+import { registerAuth } from './routes/auth.js';
+import { createAuthGuard } from './auth/guard.js';
 import { createDomainLookup, type DomainLookup } from './providers/domains/index.js';
 
 export interface BuildAppOptions {
@@ -22,7 +24,10 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   const { config, providers, cache = createTtlCache(), logger = false, lookup } = opts;
   const app = Fastify({ logger });
 
+  app.addHook('preHandler', createAuthGuard(config.authSecret));
+
   app.get('/api/health', async () => ({ ok: true }));
+  registerAuth(app, { config });
 
   registerVercel(app, { config, cache, providers });
   registerSupabase(app, { config, cache, providers });

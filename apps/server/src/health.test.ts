@@ -3,6 +3,7 @@ import type { Providers } from './providers/index.js';
 import { UpstreamError } from './fetcher.js';
 import { buildApp } from './app.js';
 import type { Config } from './env.js';
+import { signSession } from './auth/session.js';
 
 const config: Config = {
   port: 3000,
@@ -17,6 +18,13 @@ const config: Config = {
   authPasswordHash: 'hash',
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
+};
+
+const headers = {
+  cookie: `sd_session=${signSession(
+    { sub: 'admin', exp: Math.floor(Date.now() / 1000) + 60 },
+    config.authSecret,
+  )}`,
 };
 
 function providers(overrides: Partial<Providers> = {}): Providers {
@@ -49,7 +57,7 @@ describe('buildApp', () => {
       }),
     });
 
-    const res = await app.inject({ method: 'GET', url: '/api/vercel' });
+    const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });
 
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({
@@ -61,7 +69,7 @@ describe('buildApp', () => {
 
   it('membalas 200 dengan envelope ApiResponse saat berhasil', async () => {
     const app = buildApp({ config, providers: providers() });
-    const res = await app.inject({ method: 'GET', url: '/api/vercel' });
+    const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ ok: true, data: [] });

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Link, useRouterState } from '@tanstack/react-router';
-import { PanelLeftClose } from 'lucide-react';
+import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
+import { LogOut, PanelLeftClose } from 'lucide-react';
+import { useLogout } from '../api/auth.js';
 import { useCloudflare, useDomains, useSupabase, useVercel } from '../api/queries.js';
 import { NAV_ITEMS } from '../lib/nav.js';
 import { useUi } from '../lib/ui.js';
@@ -8,6 +9,16 @@ import { useUi } from '../lib/ui.js';
 export function Sidebar(): ReactNode {
   const { force, collapsed, mobileNavOpen, setMobileNavOpen } = useUi();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
+  const logout = useLogout();
+
+  const handleLogout = () => {
+    logout.mutate(undefined, {
+      onSettled: () => {
+        void navigate({ to: '/login' });
+      },
+    });
+  };
 
   const vercel = useVercel(force);
   const supabase = useSupabase(force);
@@ -100,11 +111,25 @@ export function Sidebar(): ReactNode {
           })}
         </nav>
 
-        <div className={`border-t border-line px-3 py-3 text-[11.5px] text-muted ${collapsed ? 'md:text-center' : ''}`}>
+        <div
+          className={`flex items-center gap-2 border-t border-line px-3 py-3 text-[11.5px] text-muted ${
+            collapsed ? 'md:justify-center' : 'justify-between'
+          }`}
+        >
           <span className="inline-flex items-center gap-2">
             <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusTone}`} />
             <span className={collapsed ? 'md:hidden' : ''}>{statusText}</span>
           </span>
+          <button
+            type="button"
+            onClick={handleLogout}
+            title="Keluar"
+            aria-label="Keluar"
+            className="inline-flex items-center gap-1.5 rounded-lg px-1.5 py-1 hover:text-ink"
+          >
+            <LogOut size={13} />
+            <span className={collapsed ? 'md:hidden' : ''}>Keluar</span>
+          </button>
         </div>
       </aside>
     </>
