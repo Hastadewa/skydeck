@@ -15,13 +15,7 @@ const numbers = z.object({
   AUTH_SESSION_DAYS: numberFromEnv(7),
 });
 
-const REQUIRED = [
-  'VERCEL_TOKEN',
-  'SUPABASE_TOKEN',
-  'CLOUDFLARE_TOKEN',
-  'AUTH_USERNAME',
-  'AUTH_PASSWORD_HASH',
-] as const;
+const REQUIRED = ['AUTH_USERNAME', 'AUTH_PASSWORD_HASH'] as const;
 
 export interface Config {
   port: number;
@@ -60,10 +54,10 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: env.PORT,
     host: raw.HOST || '127.0.0.1',
-    vercelToken: raw.VERCEL_TOKEN!,
+    vercelToken: raw.VERCEL_TOKEN ?? '',
     ...(raw.VERCEL_TEAM_ID ? { vercelTeamId: raw.VERCEL_TEAM_ID } : {}),
-    supabaseToken: raw.SUPABASE_TOKEN!,
-    cloudflareToken: raw.CLOUDFLARE_TOKEN!,
+    supabaseToken: raw.SUPABASE_TOKEN ?? '',
+    cloudflareToken: raw.CLOUDFLARE_TOKEN ?? '',
     cacheTtlMs: env.CACHE_TTL_MS,
     domainsCacheTtlMs: env.DOMAINS_CACHE_TTL_MS,
     domainsFile: raw.DOMAINS_FILE || './domains.json',

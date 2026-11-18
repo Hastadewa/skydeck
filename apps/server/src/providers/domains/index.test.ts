@@ -49,6 +49,26 @@ describe('getDomains', () => {
     expect(rows[0]).toMatchObject({ domain: 'manual.id', source: 'manual', registrar: 'Rumahweb' });
   });
 
+  it('tetap mencari kedaluwarsa saat hanya registrar yang diisi manual', async () => {
+    const rows = await getDomains({
+      entries: [{ domain: 'toko.id', registrar: 'Rumahweb' }],
+      zoneNames: [],
+      cache: createTtlCache(),
+      ttlMs: 1000,
+      lookup: async () => ({
+        expiresAt: '2026-12-01T00:00:00Z',
+        registrar: 'PANDI',
+        source: 'rdap',
+      }),
+    });
+
+    expect(rows[0]).toMatchObject({
+      registrar: 'Rumahweb',
+      expiresAt: '2026-12-01T00:00:00Z',
+      source: 'rdap',
+    });
+  });
+
   it('mencari data otomatis untuk domain tanpa nilai manual', async () => {
     const rows = await getDomains({
       entries: [{ domain: 'toko.id' }],

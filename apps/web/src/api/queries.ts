@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type {
   ApiResponse,
   CloudflareInventory,
@@ -12,6 +12,7 @@ function useApi<T>(name: string, force: boolean) {
   return useQuery({
     queryKey: [name, force],
     queryFn: () => fetchApi<T>(`/api/${name}`, { force }),
+    placeholderData: keepPreviousData,
     staleTime: 60_000,
     retry: false,
   });

@@ -119,6 +119,7 @@ pnpm typecheck
 ## Perilaku penting
 
 - Token hanya ada di `.env` server; browser hanya bicara ke `/api/*` dan tidak pernah menerima token.
+- Token platform boleh dikosongkan: section platform itu menampilkan "Token … belum diisi" dan halaman lain tetap jalan.
 - Cache API 5 menit; `?force=1` (tombol muat ulang) melewatinya. Cache domain 12 jam dan tidak dilewati `force`.
 - Kedaluwarsa domain: RDAP (`rdap.org`) → WHOIS port 43 → nilai manual di `domains.json`.
 - Satu platform gagal tidak mengosongkan halaman; section lain tetap tampil.

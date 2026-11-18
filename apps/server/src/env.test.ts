@@ -28,10 +28,17 @@ describe('loadConfig', () => {
     expect(config.cacheTtlMs).toBe(1000);
   });
 
-  it('melempar error yang menyebut VERCEL_TOKEN bila kosong', () => {
+  it('mengizinkan token platform kosong agar section gagal sendiri', () => {
     const { VERCEL_TOKEN: _drop, ...rest } = base;
+    const config = loadConfig(rest);
 
-    expect(() => loadConfig(rest)).toThrow(/VERCEL_TOKEN/);
+    expect(config.vercelToken).toBe('');
+  });
+
+  it('melempar error yang menyebut AUTH_USERNAME bila kosong', () => {
+    const { AUTH_USERNAME: _drop, ...rest } = base;
+
+    expect(() => loadConfig(rest)).toThrow(/AUTH_USERNAME/);
   });
 
   it('melempar error yang menyebut AUTH_SECRET bila terlalu pendek', () => {

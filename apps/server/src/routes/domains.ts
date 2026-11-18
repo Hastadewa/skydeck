@@ -36,12 +36,12 @@ export function registerDomains(
     return cached({
       cache,
       key: 'domains',
-      ttlMs: config.cacheTtlMs,
+      ttlMs: config.domainsCacheTtlMs,
       force: false,
       load: async () => {
         const [entries, cloudflare] = await Promise.all([
           readDomainEntries(config.domainsFile),
-          providers.cloudflare().catch(() => ({ zones: [], records: [] })),
+          providers.cloudflare(),
         ]);
 
         return getDomains({

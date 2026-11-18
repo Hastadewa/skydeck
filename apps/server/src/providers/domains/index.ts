@@ -59,12 +59,12 @@ export async function getDomains({
 
   return Promise.all(
     merged.map(async (entry) => {
-      if (entry.expiresAt || entry.registrar) {
+      if (entry.expiresAt) {
         return {
           domain: entry.domain,
           registrar: entry.registrar ?? null,
-          expiresAt: entry.expiresAt ?? null,
-          daysLeft: daysLeft(entry.expiresAt ?? null, now),
+          expiresAt: entry.expiresAt,
+          daysLeft: daysLeft(entry.expiresAt, now),
           source: 'manual' as const,
           ...(entry.note ? { note: entry.note } : {}),
         };
@@ -76,7 +76,7 @@ export async function getDomains({
 
       return {
         domain: entry.domain,
-        registrar: result.registrar,
+        registrar: entry.registrar ?? result.registrar,
         expiresAt: result.expiresAt,
         daysLeft: daysLeft(result.expiresAt, now),
         source: result.source,
