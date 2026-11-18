@@ -12,8 +12,10 @@ import { registerSupabase } from './routes/supabase.js';
 import { registerCloudflare } from './routes/cloudflare.js';
 import { registerDomains } from './routes/domains.js';
 import { registerAuth } from './routes/auth.js';
+import { registerSystem } from './routes/system.js';
 import { createAuthGuard } from './auth/guard.js';
 import { createDomainLookup, type DomainLookup } from './providers/domains/index.js';
+import { createSystemSampler, type SystemSampler } from './system/sampler.js';
 
 export interface BuildAppOptions {
   config: Config;
@@ -21,6 +23,7 @@ export interface BuildAppOptions {
   cache?: TtlCache;
   logger?: boolean;
   lookup?: DomainLookup;
+  system?: SystemSampler;
   webDist?: string;
 }
 
@@ -61,6 +64,9 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerSupabase(app, { config, cache, providers });
   registerCloudflare(app, { config, cache, providers });
   registerDomains(app, { config, cache, providers, lookup: lookup ?? createDomainLookup(fetchJson) });
+
+  const sampler = opts.system ?? createSystemSampler();
+  registerSystem(app, { sample: () => sampler.sample() });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof UpstreamError) {
