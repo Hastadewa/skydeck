@@ -54,6 +54,30 @@ export interface DomainEntry {
   note?: string;
 }
 
+export interface ServiceRow {
+  name: string;
+  status: string;
+  restarts: number;
+  memoryBytes: number;
+  cpu: number;
+  uptimeMs: number | null;
+}
+
+export interface SystemMetrics {
+  sampledAt: string;
+  hostname: string;
+  platform: string;
+  uptimeSeconds: number;
+  cpu: {
+    usagePercent: number | null;
+    cores: number;
+    load: [number, number, number] | null;
+  };
+  memory: { totalBytes: number; usedBytes: number };
+  disk: { path: string; totalBytes: number; usedBytes: number } | null;
+  pm2: { available: boolean; services: ServiceRow[]; error: string | null };
+}
+
 export type ApiResponse<T> =
   | { ok: true; data: T; fetchedAt: string }
   | { ok: false; error: { code: string; message: string } };
