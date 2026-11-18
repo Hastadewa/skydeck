@@ -1,0 +1,75 @@
+import { z } from 'zod';
+
+const numberFromEnv = (fallback: number) =>
+  z
+    .preprocess(
+      (v) => (v === undefined || v === '' ? undefined : v),
+      z.coerce.number().int().positive(),
+    )
+    .default(fallback);
+
+const numbers = z.object({
+  PORT: numberFromEnv(3000),
+  CACHE_TTL_MS: numberFromEnv(300_000),
+  DOMAINS_CACHE_TTL_MS: numberFromEnv(43_200_000),
+  AUTH_SESSION_DAYS: numberFromEnv(7),
+});
+
+const REQUIRED = [
+  'VERCEL_TOKEN',
+  'SUPABASE_TOKEN',
+  'CLOUDFLARE_TOKEN',
+  'AUTH_USERNAME',
+  'AUTH_PASSWORD_HASH',
+] as const;
+
+export interface Config {
+  port: number;
+  host: string;
+  vercelToken: string;
+  vercelTeamId?: string;
+  supabaseToken: string;
+  cloudflareToken: string;
+  cacheTtlMs: number;
+  domainsCacheTtlMs: number;
+  domainsFile: string;
+  authUsername: string;
+  authPasswordHash: string;
+  authSecret: string;
+  authSessionDays: number;
+}
+
+export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
+  for (const key of REQUIRED) {
+    if (!raw[key]?.trim()) throw new Error(`${key} wajib diisi`);
+  }
+
+  if ((raw.AUTH_SECRET ?? '').length < 32) {
+    throw new Error('AUTH_SECRET minimal 32 karakter');
+  }
+
+  const parsed = numbers.safeParse(raw);
+  if (!parsed.success) {
+    const messages = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Konfigurasi tidak valid: ${messages}`);
+  }
+
+  const env = parsed.data;
+  return {
+    port: env.PORT,
+    host: raw.HOST || '127.0.0.1',
+    vercelToken: raw.VERCEL_TOKEN!,
+    ...(raw.VERCEL_TEAM_ID ? { vercelTeamId: raw.VERCEL_TEAM_ID } : {}),
+    supabaseToken: raw.SUPABASE_TOKEN!,
+    cloudflareToken: raw.CLOUDFLARE_TOKEN!,
+    cacheTtlMs: env.CACHE_TTL_MS,
+    domainsCacheTtlMs: env.DOMAINS_CACHE_TTL_MS,
+    domainsFile: raw.DOMAINS_FILE || './domains.json',
+    authUsername: raw.AUTH_USERNAME!,
+    authPasswordHash: raw.AUTH_PASSWORD_HASH!,
+    authSecret: raw.AUTH_SECRET!,
+    authSessionDays: env.AUTH_SESSION_DAYS,
+  };
+}
