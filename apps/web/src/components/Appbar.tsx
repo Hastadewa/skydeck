@@ -110,7 +110,7 @@ export function Appbar(): ReactNode {
           aria-label="Muat ulang semua"
           title="Muat ulang semua"
         >
-          <RefreshCw size={14} className={isFetching ? 'animate-spin' : undefined} />
+          <RefreshCw size={14} className={isFetching ? 'motion-safe:animate-spin' : undefined} />
         </button>
 
         <button

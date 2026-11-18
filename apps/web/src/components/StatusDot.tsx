@@ -4,10 +4,10 @@ import type { ReactNode } from 'react';
 export type DeploymentStatus = DeploymentState | 'unknown';
 
 const TONE: Record<DeploymentStatus, { dot: string; label: string }> = {
-  READY: { dot: 'bg-ok', label: 'siap' },
+  READY: { dot: 'bg-ok motion-safe:animate-pulse', label: 'siap' },
   BUILDING: { dot: 'bg-warn motion-safe:animate-pulse', label: 'membangun' },
   QUEUED: { dot: 'bg-warn', label: 'antre' },
-  INITIALIZING: { dot: 'bg-warn motion-safe:animate-pulse', label: 'menyiapkan' },
+  INITIALIZING: { dot: 'bg-warn', label: 'menyiapkan' },
   ERROR: { dot: 'bg-danger', label: 'gagal' },
   CANCELED: { dot: 'bg-muted', label: 'dibatalkan' },
   unknown: { dot: 'bg-muted', label: 'tidak diketahui' },

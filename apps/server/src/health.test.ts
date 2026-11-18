@@ -67,6 +67,23 @@ describe('buildApp', () => {
     await app.close();
   });
 
+  it('membalas 504 saat upstream timeout', async () => {
+    const app = buildApp({
+      config,
+      providers: providers({
+        vercel: async () => {
+          throw new UpstreamError('timeout', 'Upstream tidak merespons dalam 8000 ms');
+        },
+      }),
+    });
+
+    const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });
+
+    expect(res.statusCode).toBe(504);
+    expect(res.json()).toMatchObject({ ok: false, error: { code: 'timeout' } });
+    await app.close();
+  });
+
   it('membalas 200 dengan envelope ApiResponse saat berhasil', async () => {
     const app = buildApp({ config, providers: providers() });
     const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });

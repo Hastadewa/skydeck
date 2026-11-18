@@ -1,4 +1,7 @@
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
+import fastifyStatic from '@fastify/static';
 import { fetchJson, UpstreamError } from './fetcher.js';
 import type { Config } from './env.js';
 import type { TtlCache } from './cache.js';
@@ -18,6 +21,7 @@ export interface BuildAppOptions {
   cache?: TtlCache;
   logger?: boolean;
   lookup?: DomainLookup;
+  webDist?: string;
 }
 
 export function buildApp(opts: BuildAppOptions): FastifyInstance {
@@ -25,6 +29,30 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   const app = Fastify({ logger });
 
   app.addHook('preHandler', createAuthGuard(config.authSecret));
+
+  const webDist = opts.webDist ?? resolve(process.cwd(), 'apps/web/dist');
+  const hasWebBuild = existsSync(join(webDist, 'index.html'));
+
+  if (hasWebBuild) {
+    void app.register(fastifyStatic, { root: webDist, prefix: '/' });
+
+    app.setNotFoundHandler((request, reply) => {
+      const path = request.url.split('?')[0] ?? '';
+      if (path.startsWith('/api/')) {
+        return reply
+          .status(404)
+          .send({ ok: false, error: { code: 'not_found', message: 'Endpoint tidak ditemukan' } });
+      }
+
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return reply
+          .status(404)
+          .send({ ok: false, error: { code: 'not_found', message: 'Halaman tidak ditemukan' } });
+      }
+
+      return reply.type('text/html').sendFile('index.html');
+    });
+  }
 
   app.get('/api/health', async () => ({ ok: true }));
   registerAuth(app, { config });

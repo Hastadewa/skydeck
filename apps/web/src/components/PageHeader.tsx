@@ -46,7 +46,7 @@ export function PageHeader({
           onClick={onRefresh}
           className="inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] text-muted hover:text-ink"
         >
-          <RefreshCw size={13} className={isFetching ? 'animate-spin' : undefined} />
+          <RefreshCw size={13} className={isFetching ? 'motion-safe:animate-spin' : undefined} />
           Muat ulang
         </button>
       </div>

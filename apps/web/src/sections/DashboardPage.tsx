@@ -39,13 +39,13 @@ function Skeleton(): ReactNode {
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
-          <div key={index} className="card h-[104px] animate-pulse bg-track/40" />
+          <div key={index} className="card h-[104px] motion-safe:animate-pulse bg-track/40" />
         ))}
       </div>
-      <div className="card h-[64px] animate-pulse bg-track/40" />
+      <div className="card h-[64px] motion-safe:animate-pulse bg-track/40" />
       <div className="grid gap-3 lg:grid-cols-2">
-        <div className="card h-[230px] animate-pulse bg-track/40" />
-        <div className="card h-[230px] animate-pulse bg-track/40" />
+        <div className="card h-[230px] motion-safe:animate-pulse bg-track/40" />
+        <div className="card h-[230px] motion-safe:animate-pulse bg-track/40" />
       </div>
     </div>
   );

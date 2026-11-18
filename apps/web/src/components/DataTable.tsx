@@ -53,7 +53,7 @@ export function DataTable<T>({
     return (
       <div className="card divide-y divide-line">
         {[0, 1, 2].map((index) => (
-          <div key={index} className="h-[46px] animate-pulse bg-track/40" />
+          <div key={index} className="h-[46px] motion-safe:animate-pulse bg-track/40" />
         ))}
       </div>
     );
