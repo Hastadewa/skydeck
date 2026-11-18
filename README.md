@@ -124,3 +124,16 @@ pnpm typecheck
 - Kedaluwarsa domain: RDAP (`rdap.org`) → WHOIS port 43 → nilai manual di `domains.json`.
 - Satu platform gagal tidak mengosongkan halaman; section lain tetap tampil.
 - Semua route `/api/*` kecuali `/api/health` dan `/api/auth/login` butuh sesi.
+
+## Monitoring server
+
+Dashboard punya section **Server** yang memperbarui data tiap 5 detik selama halaman Dashboard terbuka. Tidak ada cache dan tidak ada riwayat di server: `/api/system` selalu mengembalikan snapshot baru, dan sparkline CPU 5 menit hanya hidup di memori browser — hilang saat halaman dimuat ulang.
+
+Sumber datanya:
+
+- CPU dari delta `os.cpus()` antar-polling; sampel pertama setelah server start tampil `—`.
+- RAM dari `os.totalmem()` dan `os.freemem()`. Nilai "terpakai" adalah `total - free`, jadi cache Linux ikut terhitung terpakai.
+- Disk dari `statfs` direktori kerja server.
+- Proses dari `pm2 jlist` (timeout 3 detik).
+
+PM2 harus ada di `PATH` user yang menjalankan Skydeck. Bila tidak ada, panel menulis "PM2 tidak terdeteksi" dan metrik lain tetap tampil. `/api/system` tetap butuh sesi seperti route `/api/*` lain.
