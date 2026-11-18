@@ -18,6 +18,12 @@ describe('expiryTone', () => {
   it('unknown saat tidak ada data', () => {
     expect(expiryTone(null)).toBe('unknown');
   });
+
+  it('contoh bar 61/45/12 hari', () => {
+    expect(expiryTone(61)).toBe('ok');
+    expect(expiryTone(45)).toBe('warn');
+    expect(expiryTone(12)).toBe('danger');
+  });
 });
 
 describe('formatDays', () => {
