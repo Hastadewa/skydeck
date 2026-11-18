@@ -89,3 +89,8 @@ export function usageTone(percent: number | null): Tone {
   if (percent < 90) return 'warn';
   return 'danger';
 }
+
+export function formatLoad(load: [number, number, number] | null): string | null {
+  if (!load) return null;
+  return `load ${load.map((value) => value.toFixed(2)).join(' / ')}`;
+}

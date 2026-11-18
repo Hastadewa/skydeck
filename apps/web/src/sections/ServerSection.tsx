@@ -5,6 +5,7 @@ import { Sparkline } from '../components/Sparkline.js';
 import { SectionError } from '../components/States.js';
 import {
   formatBytes,
+  formatLoad,
   formatUptime,
   timeAgo,
   usageTone,
@@ -188,11 +189,7 @@ function ServerMetrics({
 }): ReactNode {
   const ramPercent = usedPercent(data.memory.usedBytes, data.memory.totalBytes);
   const diskPercent = data.disk ? usedPercent(data.disk.usedBytes, data.disk.totalBytes) : null;
-  const load = data.cpu.load;
-  const cpuDetail = [
-    `${data.cpu.cores} core`,
-    load ? `load ${load[0].toFixed(2)}` : null,
-  ]
+  const cpuDetail = [`${data.cpu.cores} core`, formatLoad(data.cpu.load)]
     .filter(Boolean)
     .join(' · ');
 

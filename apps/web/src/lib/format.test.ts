@@ -3,6 +3,7 @@ import {
   expiryTone,
   formatBytes,
   formatDays,
+  formatLoad,
   formatUptime,
   timeAgo,
   usageTone,
@@ -136,5 +137,15 @@ describe('usageTone', () => {
 
   it('unknown saat null', () => {
     expect(usageTone(null)).toBe('unknown');
+  });
+});
+
+describe('formatLoad', () => {
+  it('menulis load 1, 5, dan 15 menit', () => {
+    expect(formatLoad([0.42, 0.61, 1.5])).toBe('load 0.42 / 0.61 / 1.50');
+  });
+
+  it('null saat load tidak tersedia', () => {
+    expect(formatLoad(null)).toBeNull();
   });
 });
