@@ -1,9 +1,10 @@
-import { createRoute } from '@tanstack/react-router';
-import { CloudflarePage } from '../sections/CloudflarePage.js';
+import { createRoute, redirect } from '@tanstack/react-router';
 import { rootRoute } from './root.js';
 
 export const cloudflareRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/cloudflare',
-  component: CloudflarePage,
+  beforeLoad: () => {
+    throw redirect({ to: '/domains' });
+  },
 });

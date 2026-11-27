@@ -67,4 +67,25 @@ describe('fetchJson', () => {
       code: 'bad_payload',
     });
   });
+
+  it('mengirim method POST dan JSON body saat diberikan', async () => {
+    const mockFetch = vi.fn().mockResolvedValue(jsonResponse({ a: 2 }));
+    vi.stubGlobal('fetch', mockFetch);
+
+    await expect(
+      fetchJson('https://contoh/api', { method: 'POST', body: { query: 'SELECT 1' }, schema }),
+    ).resolves.toEqual({ a: 2 });
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://contoh/api',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ query: 'SELECT 1' }),
+        headers: expect.objectContaining({
+          accept: 'application/json',
+          'content-type': 'application/json',
+        }),
+      }),
+    );
+  });
 });

@@ -8,7 +8,6 @@ import { useUi } from '../lib/ui.js';
 
 export function Appbar(): ReactNode {
   const {
-    force,
     search,
     setSearch,
     collapsed,
@@ -21,10 +20,10 @@ export function Appbar(): ReactNode {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const vercel = useVercel(force);
-  const supabase = useSupabase(force);
-  const cloudflare = useCloudflare(force);
-  const domains = useDomains(force);
+  const vercel = useVercel();
+  const supabase = useSupabase();
+  const cloudflare = useCloudflare();
+  const domains = useDomains();
   const results = [vercel, supabase, cloudflare, domains];
 
   const latest = results.reduce<string | null>((value, result) => {

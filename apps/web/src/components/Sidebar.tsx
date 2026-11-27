@@ -2,12 +2,20 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
 import { LogOut, PanelLeftClose } from 'lucide-react';
 import { useLogout } from '../api/auth.js';
-import { useCloudflare, useDomains, useSupabase, useVercel } from '../api/queries.js';
+import {
+  useCloudflare,
+  useDomains,
+  useMonitors,
+  useStorage,
+  useSupabase,
+  useUsage,
+  useVercel,
+} from '../api/queries.js';
 import { NAV_ITEMS } from '../lib/nav.js';
 import { useUi } from '../lib/ui.js';
 
 export function Sidebar(): ReactNode {
-  const { force, collapsed, mobileNavOpen, setMobileNavOpen } = useUi();
+  const { collapsed, mobileNavOpen, setMobileNavOpen } = useUi();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
   const logout = useLogout();
@@ -20,16 +28,30 @@ export function Sidebar(): ReactNode {
     });
   };
 
-  const vercel = useVercel(force);
-  const supabase = useSupabase(force);
-  const cloudflare = useCloudflare(force);
-  const domains = useDomains(force);
+  const vercel = useVercel();
+  const supabase = useSupabase();
+  const cloudflare = useCloudflare();
+  const domains = useDomains();
+  const usage = useUsage();
+  const monitors = useMonitors(false);
+  const storage = useStorage(false);
+
+  const downMonitors = monitors.data?.ok
+    ? monitors.data.data.filter((item) => !item.ok).length
+    : undefined;
+
+  const usageWarnings = usage.data?.ok
+    ? usage.data.data.providers
+        .filter((provider) => provider.available)
+        .flatMap((provider) => provider.metrics)
+        .filter((metric) => metric.percent !== null && metric.percent >= 90).length
+    : undefined;
 
   const counts: Record<string, number | undefined> = {
-    '/vercel': vercel.data?.ok ? vercel.data.data.length : undefined,
-    '/supabase': supabase.data?.ok ? supabase.data.data.length : undefined,
-    '/cloudflare': cloudflare.data?.ok ? cloudflare.data.data.zones.length : undefined,
     '/domains': domains.data?.ok ? domains.data.data.length : undefined,
+    '/storage': storage.data?.ok ? storage.data.data.summary.totalBuckets : undefined,
+    '/server': downMonitors && downMonitors > 0 ? downMonitors : undefined,
+    '/kuota': usageWarnings && usageWarnings > 0 ? usageWarnings : undefined,
   };
 
   const results = [vercel, supabase, cloudflare, domains];
@@ -60,11 +82,15 @@ export function Sidebar(): ReactNode {
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'md:w-16' : 'md:w-[210px]'}`}
       >
-        <div className={`flex h-14 items-center gap-2.5 border-b border-line ${collapsed ? 'md:justify-center md:px-0' : ''} px-4`}>
+        <div
+          className={`flex h-14 items-center gap-2.5 border-b border-line ${collapsed ? 'md:justify-center md:px-0' : ''} px-4`}
+        >
           <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">
             S
           </span>
-          <span className={`text-[14px] font-semibold tracking-[-0.01em] ${collapsed ? 'md:hidden' : ''}`}>
+          <span
+            className={`text-[14px] font-semibold tracking-[-0.01em] ${collapsed ? 'md:hidden' : ''}`}
+          >
             Skydeck
           </span>
           <button
@@ -79,7 +105,9 @@ export function Sidebar(): ReactNode {
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-2 py-3">
           {NAV_ITEMS.map((item) => {
-            const active = pathname.startsWith(item.to);
+            const active =
+              pathname.startsWith(item.to) ||
+              (item.to === '/platforms' && pathname.startsWith('/platform/'));
             const count = counts[item.to];
             const Icon = item.icon;
 

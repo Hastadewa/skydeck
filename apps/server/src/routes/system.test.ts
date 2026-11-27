@@ -18,6 +18,8 @@ const config: Config = {
   authPasswordHash: 'hash',
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
+  usageCacheTtlMs: 1_800_000,
+  usageLimitsFile: './usage-limits.json',
 };
 
 const headers = {

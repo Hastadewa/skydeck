@@ -1,9 +1,10 @@
-import { createRoute } from '@tanstack/react-router';
-import { SupabasePage } from '../sections/SupabasePage.js';
+import { createRoute, redirect } from '@tanstack/react-router';
 import { rootRoute } from './root.js';
 
 export const supabaseRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/supabase',
-  component: SupabasePage,
+  beforeLoad: () => {
+    throw redirect({ to: '/platforms' });
+  },
 });

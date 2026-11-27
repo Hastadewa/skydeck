@@ -58,6 +58,31 @@ describe('normalizeVercelProjects', () => {
     expect(rows[0]?.domains).toEqual(['dobel.id']);
   });
 
+  it('menerima bentuk API Vercel terbaru (readyState, createdAt angka, alias string)', () => {
+    const rows = normalizeVercelProjects({
+      projects: [
+        {
+          id: 'prj_4',
+          name: 'tumbuh',
+          framework: 'vite',
+          latestDeployments: [{ readyState: 'READY', createdAt: 1795660197057 }],
+          alias: [],
+          targets: {
+            production: {
+              alias: ['tumbuh-ind.vercel.app', 'tumbuh.hastadewa.my.id'],
+            },
+          },
+        },
+      ],
+    });
+
+    expect(rows[0]?.latestDeployment).toEqual({
+      state: 'READY',
+      createdAt: new Date(1795660197057).toISOString(),
+    });
+    expect(rows[0]?.domains).toEqual(['tumbuh-ind.vercel.app', 'tumbuh.hastadewa.my.id']);
+  });
+
   it('melempar bad_payload saat bentuk data tidak dikenali', () => {
     expect(() => normalizeVercelProjects({ projects: 'bukan array' })).toThrow(/bentuk data/i);
   });

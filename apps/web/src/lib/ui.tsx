@@ -1,8 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { refreshAllQueries } from '../api/queries.js';
 
 interface UiState {
-  force: boolean;
-  refreshKey: number;
   refreshAll: () => void;
   search: string;
   setSearch: (value: string) => void;
@@ -22,7 +21,6 @@ function readTheme(): 'light' | 'dark' {
 }
 
 export function UiProvider({ children }: { children: ReactNode }) {
-  const [refreshKey, setRefreshKey] = useState(0);
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState(
     () => typeof localStorage !== 'undefined' && localStorage.getItem('sd.sidebar') === 'mini',
@@ -49,9 +47,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<UiState>(
     () => ({
-      force: refreshKey > 0,
-      refreshKey,
-      refreshAll: () => setRefreshKey((key) => key + 1),
+      refreshAll: () => refreshAllQueries(),
       search,
       setSearch,
       collapsed,
@@ -61,7 +57,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       theme,
       toggleTheme: () => setTheme((value) => (value === 'dark' ? 'light' : 'dark')),
     }),
-    [refreshKey, search, collapsed, mobileNavOpen, theme],
+    [search, collapsed, mobileNavOpen, theme],
   );
 
   return <UiContext.Provider value={value}>{children}</UiContext.Provider>;

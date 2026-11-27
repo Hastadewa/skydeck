@@ -1,4 +1,10 @@
-import type { DomainRow, SupabaseProjectRow, VercelProjectRow } from '@skydeck/shared';
+import type {
+  DomainRow,
+  MonitorStatus,
+  SupabaseProjectRow,
+  UsageReport,
+  VercelProjectRow,
+} from '@skydeck/shared';
 
 export interface Summary {
   totalProjects: number;
@@ -24,6 +30,8 @@ export interface SummaryInput {
   supabase: SupabaseProjectRow[];
   domains: DomainRow[];
   errors: string[];
+  usage?: UsageReport | null;
+  monitors?: MonitorStatus[] | null;
 }
 
 const IN_PROGRESS = new Set(['BUILDING', 'QUEUED', 'INITIALIZING']);
@@ -97,6 +105,39 @@ export function attentionItems(input: SummaryInput): AttentionItem[] {
       tone: 'danger',
       href: '/domains',
     });
+  }
+
+  if (input.usage?.providers) {
+    for (const provider of input.usage.providers) {
+      if (!provider.available) continue;
+      const baseName = provider.provider === 'vercel' ? 'Vercel' : 'Supabase';
+      const provName = provider.accountLabel ? `${baseName} (${provider.accountLabel})` : baseName;
+      for (const metric of provider.metrics) {
+        if (metric.percent !== null && metric.percent >= 90) {
+          items.push({
+            key: `quota-${provider.provider}-${provider.accountId ?? 'default'}-${metric.key}`,
+            label: `${provName} ${metric.label}`,
+            detail: `kuota terpakai ${metric.percent}%`,
+            tone: 'danger',
+            href: '/kuota',
+          });
+        }
+      }
+    }
+  }
+
+  if (input.monitors) {
+    for (const monitor of input.monitors) {
+      if (!monitor.ok) {
+        items.push({
+          key: `monitor-${monitor.id}`,
+          label: monitor.name,
+          detail: monitor.error ? `layanan down (${monitor.error})` : 'layanan down',
+          tone: 'danger',
+          href: '/server',
+        });
+      }
+    }
   }
 
   for (const error of input.errors) {

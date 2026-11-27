@@ -12,7 +12,9 @@ export class UpstreamError extends Error {
 }
 
 export interface FetchJsonOptions<T> {
+  method?: 'GET' | 'POST';
   headers?: Record<string, string>;
+  body?: unknown;
   schema: ZodType<T>;
   timeoutMs?: number;
 }
@@ -21,12 +23,20 @@ export const DEFAULT_TIMEOUT_MS = 8000;
 
 export async function fetchJson<T>(
   url: string,
-  { headers, schema, timeoutMs = DEFAULT_TIMEOUT_MS }: FetchJsonOptions<T>,
+  { method = 'GET', headers, body, schema, timeoutMs = DEFAULT_TIMEOUT_MS }: FetchJsonOptions<T>,
 ): Promise<T> {
   let response: Response;
   try {
+    const requestHeaders: Record<string, string> = {
+      accept: 'application/json',
+      ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...headers,
+    };
+
     response = await fetch(url, {
-      headers: { accept: 'application/json', ...headers },
+      method,
+      headers: requestHeaders,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {

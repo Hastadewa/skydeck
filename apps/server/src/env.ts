@@ -12,6 +12,8 @@ const numbers = z.object({
   PORT: numberFromEnv(3000),
   CACHE_TTL_MS: numberFromEnv(300_000),
   DOMAINS_CACHE_TTL_MS: numberFromEnv(43_200_000),
+  USAGE_CACHE_TTL_MS: numberFromEnv(1_800_000),
+  TUMBUH_CACHE_TTL_MS: numberFromEnv(300_000),
   AUTH_SESSION_DAYS: numberFromEnv(7),
 });
 
@@ -27,6 +29,14 @@ export interface Config {
   cacheTtlMs: number;
   domainsCacheTtlMs: number;
   domainsFile: string;
+  usageCacheTtlMs: number;
+  usageLimitsFile: string;
+  accountsFile?: string;
+  monitorsFile?: string;
+  platformsFile?: string;
+  storageFile?: string;
+  tumbuhSupabaseRef?: string;
+  tumbuhCacheTtlMs?: number;
   authUsername: string;
   authPasswordHash: string;
   authSecret: string;
@@ -61,6 +71,16 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
     cacheTtlMs: env.CACHE_TTL_MS,
     domainsCacheTtlMs: env.DOMAINS_CACHE_TTL_MS,
     domainsFile: raw.DOMAINS_FILE || './domains.json',
+    usageCacheTtlMs: env.USAGE_CACHE_TTL_MS,
+    usageLimitsFile: raw.USAGE_LIMITS_FILE || './usage-limits.json',
+    accountsFile: raw.ACCOUNTS_FILE || './accounts.json',
+    monitorsFile: raw.MONITORS_FILE || './monitors.json',
+    platformsFile: raw.PLATFORMS_FILE || './platforms.json',
+    storageFile: raw.STORAGE_FILE || './storage.json',
+    ...(raw.TUMBUH_SUPABASE_REF?.trim()
+      ? { tumbuhSupabaseRef: raw.TUMBUH_SUPABASE_REF.trim() }
+      : {}),
+    tumbuhCacheTtlMs: env.TUMBUH_CACHE_TTL_MS,
     authUsername: raw.AUTH_USERNAME!,
     authPasswordHash: raw.AUTH_PASSWORD_HASH!,
     authSecret: raw.AUTH_SECRET!,

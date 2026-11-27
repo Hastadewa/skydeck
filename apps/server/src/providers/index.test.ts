@@ -14,10 +14,13 @@ const config: Config = {
   cacheTtlMs: 300_000,
   domainsCacheTtlMs: 43_200_000,
   domainsFile: './file-yang-tidak-ada.json',
+  accountsFile: './accounts-yang-tidak-ada.json',
   authUsername: 'admin',
   authPasswordHash: 'hash',
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
+  usageCacheTtlMs: 1_800_000,
+  usageLimitsFile: './usage-limits.json',
 };
 
 const headers = {

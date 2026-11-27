@@ -106,4 +106,58 @@ describe('attentionItems', () => {
       href: null,
     });
   });
+
+  it('menyertakan peringatan kuota jika pemakaian mencapai atau melebihi 90%', () => {
+    const usage = {
+      providers: [
+        {
+          provider: 'vercel' as const,
+          plan: 'Hobby',
+          available: true,
+          error: null,
+          periodLabel: '30 hari terakhir',
+          metrics: [
+            { key: 'transfer', label: 'Transfer keluar', used: 95, limit: 100, unit: 'bytes' as const, percent: 95 },
+            { key: 'requests', label: 'Request CDN', used: 50, limit: 100, unit: 'count' as const, percent: 50 },
+          ],
+          projects: [],
+          series: [],
+        },
+      ],
+    };
+
+    const items = attentionItems({ ...input, usage });
+    const quotaItem = items.find((item) => item.key === 'quota-vercel-default-transfer');
+    expect(quotaItem).toMatchObject({
+      label: 'Vercel Transfer keluar',
+      detail: 'kuota terpakai 95%',
+      tone: 'danger',
+      href: '/kuota',
+    });
+  });
+
+  it('menyertakan peringatan layanan monitor yang down', () => {
+    const items = attentionItems({
+      ...input,
+      monitors: [
+        {
+          id: 'm1',
+          name: 'Tumbuh Web',
+          url: 'https://tumbuh.hastadewa.my.id',
+          ok: false,
+          statusCode: 503,
+          latencyMs: 120,
+          error: 'HTTP 503',
+          checkedAt: '2026-11-26T10:00:00.000Z',
+        },
+      ],
+    });
+
+    expect(items.find((item) => item.key === 'monitor-m1')).toMatchObject({
+      label: 'Tumbuh Web',
+      detail: 'layanan down (HTTP 503)',
+      tone: 'danger',
+      href: '/server',
+    });
+  });
 });

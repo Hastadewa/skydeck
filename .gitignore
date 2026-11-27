@@ -2,6 +2,11 @@ node_modules
 dist
 .env
 domains.json
+accounts.json
+monitors.json
+platforms.json
+storage.json
+usage-limits.json
 *.log
 .DS_Store
 .superpowers

@@ -1,0 +1,61 @@
+import type { TumbuhUserRow } from '@skydeck/shared';
+
+export type ActivityBucket = '24h' | '7d' | '30d' | 'inactive';
+export type TumbuhFilter = 'all' | '24h' | '7d' | 'reports';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function activityBucket(
+  lastUsedAt: string | null,
+  now: Date = new Date(),
+): ActivityBucket {
+  if (!lastUsedAt) return 'inactive';
+  const ms = Date.parse(lastUsedAt);
+  if (!Number.isFinite(ms)) return 'inactive';
+
+  const age = now.getTime() - ms;
+  if (age <= DAY_MS) return '24h';
+  if (age <= 7 * DAY_MS) return '7d';
+  if (age <= 30 * DAY_MS) return '30d';
+  return 'inactive';
+}
+
+export function activityMeta(bucket: ActivityBucket): { label: string; className: string } {
+  switch (bucket) {
+    case '24h':
+      return { label: 'Aktif 24j', className: 'bg-ok/10 text-ok' };
+    case '7d':
+      return { label: 'Aktif 7h', className: 'bg-accent-soft text-accent-ink' };
+    case '30d':
+      return { label: 'Aktif 30h', className: 'bg-warn/10 text-warn' };
+    default:
+      return { label: 'Tidak aktif', className: 'bg-track text-muted' };
+  }
+}
+
+export function formatDateTime(iso: string | null): string {
+  if (!iso) return '—';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(date);
+}
+
+export function filterTumbuhUsers(
+  users: TumbuhUserRow[],
+  filter: TumbuhFilter,
+  now: Date = new Date(),
+): TumbuhUserRow[] {
+  if (filter === 'all') return users;
+  if (filter === 'reports') return users.filter((user) => user.reportCount > 0);
+  if (filter === '24h') return users.filter((user) => activityBucket(user.lastUsedAt, now) === '24h');
+  return users.filter((user) => {
+    const bucket = activityBucket(user.lastUsedAt, now);
+    return bucket === '24h' || bucket === '7d';
+  });
+}

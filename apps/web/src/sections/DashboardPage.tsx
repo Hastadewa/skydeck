@@ -1,11 +1,19 @@
 import type { ReactNode } from 'react';
 import type { ApiResponse } from '@skydeck/shared';
-import { useCloudflare, useDomains, useSupabase, useVercel } from '../api/queries.js';
+import {
+  useCloudflare,
+  useDomains,
+  useMonitors,
+  useSupabase,
+  useUsage,
+  useVercel,
+} from '../api/queries.js';
 import { AttentionList } from '../components/AttentionList.js';
 import { BarList } from '../components/BarList.js';
 import { DonutChart } from '../components/DonutChart.js';
 import { SectionError } from '../components/States.js';
 import { attentionItems, summarize } from '../lib/aggregate.js';
+import { highestUsage } from '../lib/usage.js';
 import { useUi } from '../lib/ui.js';
 import { ServerSection } from './ServerSection.js';
 
@@ -38,8 +46,8 @@ function KpiCard({
 function Skeleton(): ReactNode {
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((index) => (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {[0, 1, 2, 3, 4].map((index) => (
           <div key={index} className="card h-[104px] motion-safe:animate-pulse bg-track/40" />
         ))}
       </div>
@@ -53,15 +61,20 @@ function Skeleton(): ReactNode {
 }
 
 export function DashboardPage(): ReactNode {
-  const { force, refreshAll } = useUi();
-  const vercel = useVercel(force);
-  const supabase = useSupabase(force);
-  const cloudflare = useCloudflare(force);
-  const domains = useDomains(force);
+  const { refreshAll } = useUi();
+  const vercel = useVercel();
+  const supabase = useSupabase();
+  const cloudflare = useCloudflare();
+  const domains = useDomains();
+  const usage = useUsage();
+  const monitors = useMonitors();
 
   const vRows = okData(vercel.data);
   const sRows = okData(supabase.data);
   const dRows = okData(domains.data);
+  const uReport = okData(usage.data);
+  const mRows = okData(monitors.data);
+  const peakUsage = highestUsage(uReport);
 
   const errors = [
     errorOf('Vercel', vercel.data),
@@ -75,11 +88,13 @@ export function DashboardPage(): ReactNode {
     supabase: sRows ?? [],
     domains: dRows ?? [],
     errors,
+    usage: uReport,
+    monitors: mRows,
   };
   const summary = summarize(input);
   const attention = attentionItems(input);
 
-  const all = [vercel, supabase, cloudflare, domains];
+  const all = [vercel, supabase, cloudflare, domains, usage];
   const settled = all.every((query) => query.data !== undefined);
   const allFailed = all.every((query) => query.data !== undefined && !query.data.ok);
   const nothingLoaded = all.every((query) => query.data === undefined);
@@ -123,11 +138,15 @@ export function DashboardPage(): ReactNode {
         <SectionError message={errors.join(' · ')} onRetry={refreshAll} />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <KpiCard
               label="Project total"
               value={vRows && sRows ? summary.totalProjects : '—'}
-              hint="Vercel + Supabase"
+              hint={
+                vRows && sRows
+                  ? `${vRows.length} Vercel · ${sRows.length} Supabase`
+                  : 'Vercel + Supabase'
+              }
             />
             <KpiCard
               label="Project sehat"
@@ -137,7 +156,26 @@ export function DashboardPage(): ReactNode {
             <KpiCard
               label="Domain < 30 hari"
               value={dRows ? summary.expiringSoon : '—'}
-              hint="segera diperpanjang"
+              hint={
+                summary.domainBuckets.unknown > 0
+                  ? `${summary.domainBuckets.unknown} belum ada tgl exp`
+                  : 'segera diperpanjang'
+              }
+            />
+            <KpiCard
+              label="Kuota tertinggi"
+              value={
+                uReport
+                  ? peakUsage?.metric.percent !== null && peakUsage?.metric.percent !== undefined
+                    ? `${peakUsage.metric.percent}%`
+                    : '0%'
+                  : '—'
+              }
+              hint={
+                peakUsage
+                  ? `${peakUsage.providerName}${peakUsage.accountLabel ? ` (${peakUsage.accountLabel})` : ''} · ${peakUsage.metric.label}`
+                  : 'semua aman'
+              }
             />
             <KpiCard
               label="Platform error"

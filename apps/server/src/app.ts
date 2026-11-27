@@ -13,17 +13,43 @@ import { registerCloudflare } from './routes/cloudflare.js';
 import { registerDomains } from './routes/domains.js';
 import { registerAuth } from './routes/auth.js';
 import { registerSystem } from './routes/system.js';
+import { registerMonitors } from './routes/monitors.js';
+import { registerUsage } from './routes/usage.js';
+import { registerTumbuh } from './routes/tumbuh.js';
+import { registerCustomPlatforms } from './routes/platforms.js';
+import { registerStorage } from './routes/storage.js';
+import { registerAccounts } from './routes/accounts.js';
+import { registerEnv } from './routes/env.js';
 import { createAuthGuard } from './auth/guard.js';
+import { createEnvReloader } from './env-store.js';
+import { createAccountStore, type AccountStore } from './accounts/store.js';
 import { createDomainLookup, type DomainLookup } from './providers/domains/index.js';
+import type { DomainHealthChecker } from './providers/domains/health.js';
+import {
+  createSupabaseDetailService,
+  type SupabaseDetailService,
+} from './providers/supabase.js';
+import { createMonitorService, type MonitorService } from './system/monitors.js';
 import { createSystemSampler, type SystemSampler } from './system/sampler.js';
+import { createUsageService, type UsageService } from './usage/index.js';
+import { createStorageService, type StorageService } from './storage/index.js';
+import { createTumbuhService, type TumbuhService } from './providers/tumbuh.js';
 
 export interface BuildAppOptions {
   config: Config;
   providers: Providers;
+  accounts?: AccountStore;
+  supabaseDetail?: SupabaseDetailService;
+  monitors?: MonitorService;
+  storage?: StorageService;
   cache?: TtlCache;
   logger?: boolean;
   lookup?: DomainLookup;
+  healthChecker?: DomainHealthChecker;
   system?: SystemSampler;
+  usage?: UsageService;
+  tumbuh?: TumbuhService;
+  envFile?: string;
   webDist?: string;
 }
 
@@ -32,6 +58,16 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   const app = Fastify({ logger });
 
   app.addHook('preHandler', createAuthGuard(config.authSecret));
+
+  if (opts.envFile) {
+    const reloader = createEnvReloader({ envFile: opts.envFile, config, cache });
+    app.addHook('preHandler', async (request) => {
+      if (request.url.startsWith('/api/')) {
+        const force = request.url.includes('force=1');
+        await reloader.sync(force);
+      }
+    });
+  }
 
   const webDist = opts.webDist ?? resolve(process.cwd(), 'apps/web/dist');
   const hasWebBuild = existsSync(join(webDist, 'index.html'));
@@ -57,16 +93,40 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
     });
   }
 
+  const accounts = opts.accounts ?? createAccountStore(config);
+  const supabaseDetail = opts.supabaseDetail ?? createSupabaseDetailService(accounts);
+
   app.get('/api/health', async () => ({ ok: true }));
   registerAuth(app, { config });
+  registerAccounts(app, { accounts, cache });
+  registerEnv(app, { config, accounts, cache, envFile: opts.envFile ?? resolve(process.cwd(), '.env') });
 
   registerVercel(app, { config, cache, providers });
-  registerSupabase(app, { config, cache, providers });
+  registerSupabase(app, { config, cache, providers, supabaseDetail });
   registerCloudflare(app, { config, cache, providers });
-  registerDomains(app, { config, cache, providers, lookup: lookup ?? createDomainLookup(fetchJson) });
+  registerDomains(app, {
+    config,
+    cache,
+    providers,
+    lookup: lookup ?? createDomainLookup(fetchJson),
+    ...(opts.healthChecker ? { healthChecker: opts.healthChecker } : {}),
+  });
 
   const sampler = opts.system ?? createSystemSampler();
   registerSystem(app, { sample: () => sampler.sample() });
+
+  const monitors = opts.monitors ?? createMonitorService(config.monitorsFile || './monitors.json');
+  registerMonitors(app, { config, cache, monitors });
+
+  const usage = opts.usage ?? createUsageService(config, { accounts });
+  registerUsage(app, { config, cache, usage });
+
+  const tumbuh = opts.tumbuh ?? createTumbuhService(config);
+  registerTumbuh(app, { config, cache, tumbuh });
+  registerCustomPlatforms(app, { file: config.platformsFile || './platforms.json' });
+
+  const storage = opts.storage ?? createStorageService(config, { accounts });
+  registerStorage(app, { cache, storage });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof UpstreamError) {

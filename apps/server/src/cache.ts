@@ -16,6 +16,8 @@ export interface TtlCache {
     force: boolean,
     fn: () => Promise<T>,
   ): Promise<CacheEntry<T>>;
+  delete?(key: string): void;
+  deletePrefix?(prefix: string): void;
   clear(): void;
 }
 
@@ -43,6 +45,14 @@ export function createTtlCache(now: () => number = Date.now): TtlCache {
       };
       store.set(key, entry);
       return { value, fetchedAt: entry.fetchedAt };
+    },
+    delete(key: string) {
+      store.delete(key);
+    },
+    deletePrefix(prefix: string) {
+      for (const key of store.keys()) {
+        if (key.startsWith(prefix)) store.delete(key);
+      }
     },
     clear() {
       store.clear();

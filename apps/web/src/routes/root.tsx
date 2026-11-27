@@ -27,7 +27,7 @@ export const rootRoute = createRootRoute({
     const session = await queryClient.ensureQueryData({
       queryKey: ['session'],
       queryFn: fetchSession,
-      staleTime: 60_000,
+      staleTime: 10 * 60_000,
     });
 
     if (location.pathname === '/login') {

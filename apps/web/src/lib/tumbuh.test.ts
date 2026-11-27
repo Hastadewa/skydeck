@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import type { TumbuhUserRow } from '@skydeck/shared';
+import { activityBucket, filterTumbuhUsers, formatDateTime } from './tumbuh.js';
+
+const now = new Date('2026-11-26T12:00:00.000Z');
+
+const sampleUsers: TumbuhUserRow[] = [
+  {
+    id: '1',
+    username: 'rina',
+    displayName: 'Rina Kusuma',
+    tutoringName: 'Bimbel Pelangi',
+    hasProfile: true,
+    studentCount: 2,
+    reportCount: 4,
+    createdAt: '2026-11-19T00:00:00.000Z',
+    lastSignInAt: '2026-11-26T08:00:00.000Z',
+    lastReportAt: '2026-11-26T09:00:00.000Z',
+    lastUsedAt: '2026-11-26T09:00:00.000Z',
+  },
+  {
+    id: '2',
+    username: 'budi',
+    displayName: 'Budi',
+    tutoringName: '',
+    hasProfile: true,
+    studentCount: 1,
+    reportCount: 0,
+    createdAt: '2026-11-20T00:00:00.000Z',
+    lastSignInAt: '2026-11-22T08:00:00.000Z',
+    lastReportAt: null,
+    lastUsedAt: '2026-11-22T08:00:00.000Z',
+  },
+  {
+    id: '3',
+    username: 'lama',
+    displayName: '',
+    tutoringName: '',
+    hasProfile: false,
+    studentCount: 0,
+    reportCount: 0,
+    createdAt: '2026-09-01T00:00:00.000Z',
+    lastSignInAt: null,
+    lastReportAt: null,
+    lastUsedAt: null,
+  },
+];
+
+describe('activityBucket', () => {
+  it('mengelompokkan 24j, 7h, 30h, dan tidak aktif', () => {
+    expect(activityBucket('2026-11-26T08:00:00.000Z', now)).toBe('24h');
+    expect(activityBucket('2026-11-22T08:00:00.000Z', now)).toBe('7d');
+    expect(activityBucket('2026-11-05T08:00:00.000Z', now)).toBe('30d');
+    expect(activityBucket('2026-10-01T08:00:00.000Z', now)).toBe('inactive');
+    expect(activityBucket(null, now)).toBe('inactive');
+  });
+});
+
+describe('filterTumbuhUsers', () => {
+  it('menyaring daftar user sesuai filter', () => {
+    expect(filterTumbuhUsers(sampleUsers, 'all', now)).toHaveLength(3);
+    expect(filterTumbuhUsers(sampleUsers, '24h', now).map((u) => u.username)).toEqual(['rina']);
+    expect(filterTumbuhUsers(sampleUsers, '7d', now).map((u) => u.username)).toEqual([
+      'rina',
+      'budi',
+    ]);
+    expect(filterTumbuhUsers(sampleUsers, 'reports', now).map((u) => u.username)).toEqual(['rina']);
+  });
+});
+
+describe('formatDateTime', () => {
+  it('mengembalikan tanda strip untuk nilai kosong atau tidak valid', () => {
+    expect(formatDateTime(null)).toBe('—');
+    expect(formatDateTime('tidak-valid')).toBe('—');
+  });
+});
