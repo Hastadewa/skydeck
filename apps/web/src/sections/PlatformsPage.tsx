@@ -60,10 +60,14 @@ function KpiCard({
   hint: string;
 }): ReactNode {
   return (
-    <div className="card px-4 py-3.5">
-      <div className="text-[11.5px] uppercase tracking-[0.04em] text-muted">{label}</div>
-      <div className="mt-1.5 text-[24px] font-semibold leading-none tabular-nums">{value}</div>
-      <div className="mt-1.5 text-[11.5px] text-muted">{hint}</div>
+    <div className="card px-3.5 py-3 sm:px-4 sm:py-3.5">
+      <div className="text-[11px] uppercase tracking-[0.04em] text-muted sm:text-[11.5px]">
+        {label}
+      </div>
+      <div className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums sm:text-[24px]">
+        {value}
+      </div>
+      <div className="mt-1.5 text-[11px] leading-snug text-muted sm:text-[11.5px]">{hint}</div>
     </div>
   );
 }
@@ -375,7 +379,7 @@ function SupabaseActivityAndDetail({ item }: { item: PlatformItem }): ReactNode 
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {isTumbuh ? (
               <Link
                 to="/platform/tumbuh"
@@ -478,21 +482,23 @@ function SupabaseActivityAndDetail({ item }: { item: PlatformItem }): ReactNode 
                     {svc.name}
                   </span>
                 ))}
-                <span className="ml-auto font-mono text-[11px] text-muted">
-                  {supa.region}
-                  {supa.databaseVersion
-                    ? ` · PG ${supa.databaseVersion.split('.').slice(0, 2).join('.')}`
-                    : ''}
-                </span>
-                <a
-                  href={supa.dashboardUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-0.5 text-[11px] text-muted hover:text-ink"
-                >
-                  Supabase
-                  <ArrowUpRight size={11} />
-                </a>
+                <div className="flex w-full items-center justify-between gap-2 pt-1 sm:ml-auto sm:w-auto sm:pt-0">
+                  <span className="font-mono text-[11px] text-muted">
+                    {supa.region}
+                    {supa.databaseVersion
+                      ? ` · PG ${supa.databaseVersion.split('.').slice(0, 2).join('.')}`
+                      : ''}
+                  </span>
+                  <a
+                    href={supa.dashboardUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[11px] text-muted hover:text-ink"
+                  >
+                    Supabase
+                    <ArrowUpRight size={11} />
+                  </a>
+                </div>
               </div>
             ) : null}
 
@@ -612,7 +618,7 @@ function PlatformDetailPanel({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {item.primaryUrl ? (
             <a
               href={item.primaryUrl}
@@ -719,11 +725,11 @@ function PlatformDetailPanel({
                         href={`https://${d}`}
                         target="_blank"
                         rel="noreferrer"
-                        className={`inline-flex items-center gap-1.5 font-mono ${
+                        className={`inline-flex min-w-0 items-center gap-1.5 break-all font-mono ${
                           isDead ? 'text-danger line-through' : 'text-ink hover:text-accent'
                         }`}
                       >
-                        <Globe size={11} />
+                        <Globe size={11} className="shrink-0" />
                         {d}
                       </a>
                       <DomainHealthPill health={health} />
@@ -746,10 +752,10 @@ function PlatformDetailPanel({
               href={item.primaryUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 font-mono text-[12px] text-ink hover:text-accent"
+              className="inline-flex max-w-full items-center gap-1.5 break-all font-mono text-[12px] text-ink hover:text-accent"
             >
               {item.primaryUrl}
-              <ArrowUpRight size={12} />
+              <ArrowUpRight size={12} className="shrink-0" />
             </a>
           </div>
         ) : null}
@@ -840,17 +846,17 @@ function PlatformDetailPanel({
               {item.monitors.map((mon) => (
                 <div
                   key={mon.id}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-line/70 px-2.5 py-1.5 text-[11.5px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/70 px-2.5 py-1.5 text-[11.5px]"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
+                      className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${
                         mon.ok ? 'bg-ok/10 text-ok' : 'bg-danger/10 text-danger'
                       }`}
                     >
                       {mon.ok ? 'UP' : 'DOWN'}
                     </span>
-                    <span className="font-medium text-ink">{mon.name}</span>
+                    <span className="truncate font-medium text-ink">{mon.name}</span>
                   </div>
                   <span className="tabular-nums text-muted">
                     {mon.statusCode ? `HTTP ${mon.statusCode}` : mon.error ?? '—'}
@@ -866,12 +872,12 @@ function PlatformDetailPanel({
               {item.pm2Services.map((svc, idx) => (
                 <div
                   key={`${svc.name}-${idx}`}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-line/70 px-2.5 py-1.5 text-[11.5px]"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/70 px-2.5 py-1.5 text-[11.5px]"
                 >
-                  <div className="flex items-center gap-2">
-                    <Activity size={12} className="text-ok" />
-                    <span className="font-mono text-ink">{svc.name}</span>
-                    <span className="text-[10.5px] text-muted">{svc.status}</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Activity size={12} className="shrink-0 text-ok" />
+                    <span className="truncate font-mono text-ink">{svc.name}</span>
+                    <span className="shrink-0 text-[10.5px] text-muted">{svc.status}</span>
                   </div>
                   <span className="tabular-nums text-muted">
                     {formatBytes(svc.memoryBytes)} · CPU {Math.round(svc.cpu)}%
@@ -1051,7 +1057,7 @@ export function PlatformsPage(): ReactNode {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <KpiCard label="Total platform" value={platforms.length} hint="gabungan semua akun" />
         <KpiCard label="Aktif" value={activeCount} hint="web siap / database aktif" />
         <KpiCard label="Nonaktif" value={inactiveCount} hint="dipause atau belum aktif" />
@@ -1158,11 +1164,11 @@ export function PlatformsPage(): ReactNode {
                       {primaryHost ? (
                         <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11.5px] text-muted">
                           <span
-                            className={
+                            className={`break-all ${
                               primaryHealth?.state === 'inactive_dns'
                                 ? 'text-danger/80 line-through'
-                                : undefined
-                            }
+                                : ''
+                            }`}
                           >
                             {primaryHost}
                           </span>
@@ -1178,7 +1184,7 @@ export function PlatformsPage(): ReactNode {
                     </div>
                   </button>
 
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5 pl-7 text-[11px] sm:pl-0">
                     {isTumbuh ? (
                       <Link
                         to="/platform/tumbuh"

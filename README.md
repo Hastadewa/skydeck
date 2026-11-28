@@ -27,12 +27,12 @@ Setiap kali mengubah kode frontend (`apps/web`) atau API Worker (`apps/worker`),
 
 ```powershell
 # Windows (PowerShell)
-pnpm --filter @skydeck/web build; pnpm --filter @skydeck/worker deploy
+pnpm --filter @skydeck/web build; pnpm --filter @skydeck/worker run deploy
 ```
 
 ```bash
 # macOS / Linux
-pnpm --filter @skydeck/web build && pnpm --filter @skydeck/worker deploy
+pnpm --filter @skydeck/web build && pnpm --filter @skydeck/worker run deploy
 ```
 
 Konfigurasi deployment berada di `apps/worker/wrangler.jsonc` (Worker `control-tower`, Static Assets dari `apps/web/dist`, R2 binding `STATE_BUCKET` → bucket `control-tower`, dan custom domain `tower.hastadewa.my.id` dengan SSL otomatis).

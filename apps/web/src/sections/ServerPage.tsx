@@ -71,7 +71,7 @@ export function ServerPage(): ReactNode {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {monitorsQuery.data?.ok ? (
               <span className="hidden text-[11.5px] tabular-nums text-muted sm:inline">
                 Diperbarui {timeAgo(monitorsQuery.data.fetchedAt)}
@@ -186,14 +186,14 @@ export function ServerPage(): ReactNode {
                     href={item.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11.5px] text-muted hover:text-accent"
+                    className="mt-0.5 inline-flex max-w-full items-center gap-1 break-all font-mono text-[11.5px] text-muted hover:text-accent"
                   >
                     {item.url}
-                    <ArrowUpRight size={11} />
+                    <ArrowUpRight size={11} className="shrink-0" />
                   </a>
                 </div>
 
-                <div className="flex items-center gap-3 text-[12px] tabular-nums">
+                <div className="flex flex-wrap items-center gap-2.5 text-[12px] tabular-nums sm:gap-3">
                   {item.statusCode !== null ? (
                     <span className="rounded bg-track px-1.5 py-0.5 font-mono text-[11px] text-muted">
                       HTTP {item.statusCode}

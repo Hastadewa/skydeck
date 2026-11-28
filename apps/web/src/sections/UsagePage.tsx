@@ -97,7 +97,7 @@ function ProviderCard({ provider }: { provider: ProviderUsage }): ReactNode {
                         href={proj.dashboardUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="font-mono text-[12.5px] font-medium hover:text-accent"
+                        className="min-w-0 truncate font-mono text-[12.5px] font-medium hover:text-accent"
                       >
                         {proj.name}
                       </a>

@@ -79,7 +79,7 @@ export function Sidebar(): ReactNode {
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex h-screen w-[248px] shrink-0 flex-col border-r border-line bg-bg transition-transform md:sticky md:top-0 md:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 flex h-dvh w-[248px] shrink-0 flex-col border-r border-line bg-bg transition-transform md:sticky md:top-0 md:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         } ${collapsed ? 'md:w-16' : 'md:w-[210px]'}`}
       >

@@ -285,7 +285,7 @@ export function EnvPage(): ReactNode {
                   : 'kosong'
               }
               autoComplete="off"
-              className="w-full rounded-[10px] border border-line bg-surface px-3 py-1.5 font-mono text-[12px] text-ink placeholder:text-muted/70 focus:border-accent/50 focus:outline-none"
+              className="min-w-0 flex-1 rounded-[10px] border border-line bg-surface px-3 py-1.5 font-mono text-[12px] text-ink placeholder:text-muted/70 focus:border-accent/50 focus:outline-none"
             />
 
             {entry.secret && entry.configured ? (
@@ -376,7 +376,7 @@ export function EnvPage(): ReactNode {
       ) : overview ? (
         <>
           {/* Connection Status Strip */}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
             <ConnectionCard
               icon={<Triangle size={12} />}
               label="Vercel"
@@ -413,7 +413,7 @@ export function EnvPage(): ReactNode {
 
           {/* Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setTab('integrations')}
@@ -636,8 +636,8 @@ export function EnvPage(): ReactNode {
               {/* Credentials synced with .env */}
               <form onSubmit={handleSaveEnv} className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+                  <div className="min-w-0">
+                    <h2 className="break-all text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
                       Kredensial Layanan · <span className="font-mono">{overview.envFile}</span>
                     </h2>
                     <p className="mt-0.5 text-[11.5px] text-muted">

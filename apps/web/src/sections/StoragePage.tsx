@@ -45,10 +45,14 @@ function KpiCard({
   hint: string;
 }): ReactNode {
   return (
-    <div className="card px-4 py-3.5">
-      <div className="text-[11.5px] uppercase tracking-[0.04em] text-muted">{label}</div>
-      <div className="mt-1.5 text-[24px] font-semibold leading-none tabular-nums">{value}</div>
-      <div className="mt-1.5 text-[11.5px] text-muted">{hint}</div>
+    <div className="card px-3.5 py-3 sm:px-4 sm:py-3.5">
+      <div className="text-[11px] uppercase tracking-[0.04em] text-muted sm:text-[11.5px]">
+        {label}
+      </div>
+      <div className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums sm:text-[24px]">
+        {value}
+      </div>
+      <div className="mt-1.5 text-[11px] leading-snug text-muted sm:text-[11.5px]">{hint}</div>
     </div>
   );
 }
@@ -477,7 +481,7 @@ function BucketDetailPanel({
 
       {bucket.quotaBytes !== null ? (
         <div className="space-y-1.5 rounded-xl border border-line bg-surface p-3">
-          <div className="flex items-center justify-between text-[12px]">
+          <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
             <span className="text-muted">Penggunaan Kuota</span>
             <span className="font-medium tabular-nums text-ink">
               {formatBytes(bucket.totalBytes)} / {formatBytes(bucket.quotaBytes)}
@@ -551,43 +555,62 @@ function BucketDetailPanel({
             Belum ada file di dalam bucket ini.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[12px]">
-              <thead>
-                <tr>
-                  {['Path / Nama File', 'Ukuran', 'Terakhir Diubah'].map((heading) => (
-                    <th
-                      key={heading}
-                      className="border-b border-line/70 bg-surface2/20 px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.04em] text-muted"
-                    >
-                      {heading}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {displayedObjects.map((obj) => (
-                  <tr
-                    key={`${fileTab}-${obj.key}-${obj.lastModified ?? ''}`}
-                    className="border-b border-line/60 last:border-0 hover:bg-surface2/40"
-                  >
-                    <td className="max-w-[380px] break-all px-3 py-2 font-mono text-[11.5px] text-ink">
-                      {obj.key}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">
-                      {formatBytes(obj.sizeBytes)}
-                    </td>
-                    <td
-                      className="whitespace-nowrap px-3 py-2 tabular-nums text-muted"
-                      title={formatDateTime(obj.lastModified)}
-                    >
+          <>
+            <div className="divide-y divide-line/60 sm:hidden">
+              {displayedObjects.map((obj) => (
+                <div
+                  key={`m-${fileTab}-${obj.key}-${obj.lastModified ?? ''}`}
+                  className="space-y-1 px-3 py-2.5 text-[12px]"
+                >
+                  <div className="break-all font-mono text-[11.5px] text-ink">{obj.key}</div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted">
+                    <span>{formatBytes(obj.sizeBytes)}</span>
+                    <span title={formatDateTime(obj.lastModified)}>
                       {obj.lastModified ? timeAgo(obj.lastModified) : '—'}
-                    </td>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto sm:block">
+              <table className="w-full border-collapse text-left text-[12px]">
+                <thead>
+                  <tr>
+                    {['Path / Nama File', 'Ukuran', 'Terakhir Diubah'].map((heading) => (
+                      <th
+                        key={heading}
+                        className="border-b border-line/70 bg-surface2/20 px-3 py-2 text-[10.5px] font-medium uppercase tracking-[0.04em] text-muted"
+                      >
+                        {heading}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {displayedObjects.map((obj) => (
+                    <tr
+                      key={`${fileTab}-${obj.key}-${obj.lastModified ?? ''}`}
+                      className="border-b border-line/60 last:border-0 hover:bg-surface2/40"
+                    >
+                      <td className="max-w-[380px] break-all px-3 py-2 font-mono text-[11.5px] text-ink">
+                        {obj.key}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">
+                        {formatBytes(obj.sizeBytes)}
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 tabular-nums text-muted"
+                        title={formatDateTime(obj.lastModified)}
+                      >
+                        {obj.lastModified ? timeAgo(obj.lastModified) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -768,7 +791,7 @@ export function StoragePage(): ReactNode {
         </div>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
             <KpiCard
               label="Total Bucket"
               value={overview?.summary.totalBuckets ?? 0}
@@ -868,7 +891,7 @@ export function StoragePage(): ReactNode {
                         />
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-[13.5px] font-semibold text-ink">
+                            <span className="break-words font-mono text-[13.5px] font-semibold text-ink">
                               {bucket.name}
                             </span>
                             <span
@@ -915,7 +938,7 @@ export function StoragePage(): ReactNode {
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 text-[12px] tabular-nums">
+                      <div className="flex flex-wrap items-center gap-2 pl-7 text-[12px] tabular-nums sm:pl-0">
                         <span className="rounded-md bg-surface2 px-2 py-0.5 text-muted">
                           {formatCount(bucket.objectCount)} file
                         </span>

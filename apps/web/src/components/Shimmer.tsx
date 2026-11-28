@@ -7,18 +7,18 @@ export function Shimmer({ className = '' }: { className?: string }): ReactNode {
 export function KpiGridShimmer({ count = 4 }: { count?: number }): ReactNode {
   const cols =
     count === 4
-      ? 'sm:grid-cols-2 xl:grid-cols-4'
+      ? 'grid-cols-2 xl:grid-cols-4'
       : count === 3
-        ? 'sm:grid-cols-3'
-        : 'sm:grid-cols-2 xl:grid-cols-4';
+        ? 'grid-cols-2 sm:grid-cols-3'
+        : 'grid-cols-2 xl:grid-cols-4';
 
   return (
-    <div className={`grid gap-3 ${cols}`} aria-busy="true" aria-label="Memuat ringkasan">
+    <div className={`grid gap-2.5 sm:gap-3 ${cols}`} aria-busy="true" aria-label="Memuat ringkasan">
       {Array.from({ length: count }).map((_, idx) => (
-        <div key={idx} className="card space-y-2.5 px-4 py-3.5">
-          <Shimmer className="h-3 w-24" />
-          <Shimmer className="h-7 w-20 rounded-lg" />
-          <Shimmer className="h-3 w-36" />
+        <div key={idx} className="card space-y-2.5 px-3.5 py-3 sm:px-4 sm:py-3.5">
+          <Shimmer className="h-3 w-20 max-w-full sm:w-24" />
+          <Shimmer className="h-7 w-16 max-w-full rounded-lg sm:w-20" />
+          <Shimmer className="h-3 w-28 max-w-full sm:w-36" />
         </div>
       ))}
     </div>

@@ -53,10 +53,14 @@ function MetricCard({
   children?: ReactNode;
 }): ReactNode {
   return (
-    <div className="card px-4 py-3.5">
-      <div className="text-[11.5px] uppercase tracking-[0.04em] text-muted">{label}</div>
-      <div className="mt-1.5 text-[26px] font-semibold leading-none tabular-nums">{value}</div>
-      <div className="mt-1.5 text-[11.5px] text-muted">{detail}</div>
+    <div className="card px-3.5 py-3 sm:px-4 sm:py-3.5">
+      <div className="text-[11px] uppercase tracking-[0.04em] text-muted sm:text-[11.5px]">
+        {label}
+      </div>
+      <div className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums sm:text-[26px]">
+        {value}
+      </div>
+      <div className="mt-1.5 text-[11px] leading-snug text-muted sm:text-[11.5px]">{detail}</div>
       {percent !== null ? (
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-track">
           <div
@@ -87,51 +91,78 @@ function ServiceTable({ pm2 }: { pm2: SystemMetrics['pm2'] }): ReactNode {
       ) : pm2.services.length === 0 ? (
         <p className="px-4 py-5 text-[13px] text-muted">Tidak ada proses PM2.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr>
-                {['Nama', 'Status', 'Restart', 'Memori', 'CPU', 'Umur'].map((heading) => (
-                  <th
-                    key={heading}
-                    className="border-b border-line px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {pm2.services.map((service, index) => {
-                const status = statusOf(service);
-                return (
-                  <tr
-                    key={`${service.name}-${index}`}
-                    className="border-b border-line/60 last:border-0 hover:bg-surface2"
-                  >
-                    <td className="px-4 py-3 font-mono text-[12.5px]">{service.name}</td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center gap-1.5 text-[12.5px]">
-                        <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
-                        {status.label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-[12.5px] tabular-nums">{service.restarts}</td>
-                    <td className="px-4 py-3 text-[12.5px] tabular-nums">
-                      {formatBytes(service.memoryBytes)}
-                    </td>
-                    <td className="px-4 py-3 text-[12.5px] tabular-nums">
-                      {Math.round(service.cpu)}%
-                    </td>
-                    <td className="px-4 py-3 text-[12.5px] tabular-nums">
-                      {service.uptimeMs === null ? '—' : formatUptime(service.uptimeMs / 1000)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="divide-y divide-line/60 sm:hidden">
+            {pm2.services.map((service, index) => {
+              const status = statusOf(service);
+              return (
+                <div key={`${service.name}-${index}`} className="space-y-1 px-3.5 py-2.5 text-[12px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono font-medium text-ink">{service.name}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-[11.5px]">
+                      <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+                      {status.label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-muted">
+                    <span>RAM {formatBytes(service.memoryBytes)}</span>
+                    <span>CPU {Math.round(service.cpu)}%</span>
+                    <span>Restart {service.restarts}</span>
+                    <span>
+                      Umur {service.uptimeMs === null ? '—' : formatUptime(service.uptimeMs / 1000)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="hidden overflow-x-auto sm:block">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr>
+                  {['Nama', 'Status', 'Restart', 'Memori', 'CPU', 'Umur'].map((heading) => (
+                    <th
+                      key={heading}
+                      className="border-b border-line px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
+                    >
+                      {heading}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pm2.services.map((service, index) => {
+                  const status = statusOf(service);
+                  return (
+                    <tr
+                      key={`${service.name}-${index}`}
+                      className="border-b border-line/60 last:border-0 hover:bg-surface2"
+                    >
+                      <td className="px-4 py-3 font-mono text-[12.5px]">{service.name}</td>
+                      <td className="px-4 py-3">
+                        <span className="inline-flex items-center gap-1.5 text-[12.5px]">
+                          <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
+                          {status.label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-[12.5px] tabular-nums">{service.restarts}</td>
+                      <td className="px-4 py-3 text-[12.5px] tabular-nums">
+                        {formatBytes(service.memoryBytes)}
+                      </td>
+                      <td className="px-4 py-3 text-[12.5px] tabular-nums">
+                        {Math.round(service.cpu)}%
+                      </td>
+                      <td className="px-4 py-3 text-[12.5px] tabular-nums">
+                        {service.uptimeMs === null ? '—' : formatUptime(service.uptimeMs / 1000)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
@@ -192,7 +223,7 @@ function ServerMetrics({
 
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
         <MetricCard
           label="CPU"
           value={data.cpu.usagePercent === null ? '—' : `${data.cpu.usagePercent}%`}

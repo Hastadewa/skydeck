@@ -38,10 +38,14 @@ function KpiCard({
   hint: string;
 }): ReactNode {
   return (
-    <div className="card px-4 py-3.5">
-      <div className="text-[11.5px] uppercase tracking-[0.04em] text-muted">{label}</div>
-      <div className="mt-1.5 text-[24px] font-semibold leading-none tabular-nums">{value}</div>
-      <div className="mt-1.5 text-[11.5px] text-muted">{hint}</div>
+    <div className="card px-3.5 py-3 sm:px-4 sm:py-3.5">
+      <div className="text-[11px] uppercase tracking-[0.04em] text-muted sm:text-[11.5px]">
+        {label}
+      </div>
+      <div className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums sm:text-[24px]">
+        {value}
+      </div>
+      <div className="mt-1.5 text-[11px] leading-snug text-muted sm:text-[11.5px]">{hint}</div>
     </div>
   );
 }
@@ -246,6 +250,15 @@ export function DomainPage(): ReactNode {
     cfQuery.refetch();
   };
 
+  const visibleDomainRows = useMemo(() => {
+    const filtered = q
+      ? rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q))
+      : rows;
+    return [...filtered].sort(
+      (a, b) => (a.daysLeft ?? Number.MAX_SAFE_INTEGER) - (b.daysLeft ?? Number.MAX_SAFE_INTEGER),
+    );
+  }, [rows, q]);
+
   const stats = useMemo(() => {
     let under30 = 0;
     let mid = 0;
@@ -400,7 +413,7 @@ export function DomainPage(): ReactNode {
       </div>
 
       {rows.length > 0 ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
           <KpiCard
             label="Total domain"
             value={stats.total}
@@ -412,7 +425,88 @@ export function DomainPage(): ReactNode {
         </div>
       ) : null}
 
-      <div className="overflow-x-auto">
+      {/* Mobile Domain Cards (< md) */}
+      <div className="md:hidden">
+        {error ? (
+          <SectionError message={error} onRetry={query.refetch} />
+        ) : query.isFetching && !query.data ? (
+          <RowListShimmer rows={4} />
+        ) : rows.length === 0 ? (
+          <EmptyState text="Belum ada domain. Klik 'Tambah Domain' untuk mulai memantau masa berlaku." />
+        ) : visibleDomainRows.length === 0 ? (
+          <EmptyState text="Tidak ada yang cocok dengan pencarian." />
+        ) : (
+          <div className="card divide-y divide-line overflow-hidden">
+            {visibleDomainRows.map((item) => {
+              const missingExp = item.expiresAt === null;
+              return (
+                <div key={item.domain} className="space-y-2 px-3.5 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="break-all font-mono text-[13px] font-semibold text-ink">
+                        {item.domain}
+                      </div>
+                      {item.note ? (
+                        <div className="mt-0.5 text-[11.5px] text-muted">{item.note}</div>
+                      ) : null}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {missingExp ? (
+                        <button
+                          type="button"
+                          onClick={() => openEdit(item)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent-ink"
+                        >
+                          <Pencil size={10} />
+                          Isi exp
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openEdit(item)}
+                          aria-label={`Edit ${item.domain}`}
+                          className="rounded-lg border border-line p-1.5 text-muted hover:text-ink"
+                        >
+                          <Pencil size={12} />
+                        </button>
+                      )}
+                      {item.source === 'manual' ? (
+                        <button
+                          type="button"
+                          onClick={() => deleteMutation.mutate(item.domain)}
+                          disabled={deleteMutation.isPending}
+                          aria-label={`Hapus ${item.domain}`}
+                          className="rounded-lg border border-line p-1.5 text-muted hover:border-danger/40 hover:text-danger disabled:opacity-50"
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted">
+                    <div className="flex items-center gap-2">
+                      <ExpiryBar daysLeft={item.daysLeft} />
+                      <span className="tabular-nums text-ink">{formatDays(item.daysLeft)}</span>
+                    </div>
+                    <span className="tabular-nums">{formatDate(item.expiresAt)}</span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+                    <span>Registrar: {item.registrar ?? '—'}</span>
+                    <span className="rounded-full bg-track px-2 py-0.5 text-[10px]">
+                      {item.source === 'manual' ? 'manual' : 'otomatis'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Domain Table (>= md) */}
+      <div className="hidden md:block">
         <DataTable
           columns={columns}
           rows={rows}
@@ -427,7 +521,7 @@ export function DomainPage(): ReactNode {
       {/* Cloudflare DNS Zones Accordion */}
       <section className="space-y-3 pt-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Cloud size={16} className="text-muted" />
             <h2 className="text-[15px] font-semibold text-ink">DNS Cloudflare per Zone</h2>
             {zones.length > 0 ? (
@@ -438,7 +532,7 @@ export function DomainPage(): ReactNode {
           </div>
 
           {zones.length > 0 ? (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setAllRecords(false)}
@@ -540,52 +634,82 @@ export function DomainPage(): ReactNode {
                           Tidak ada record DNS yang ditampilkan untuk zone ini.
                         </p>
                       ) : (
-                        <div className="overflow-x-auto">
-                          <table className="w-full border-collapse text-left">
-                            <thead>
-                              <tr>
-                                {['Nama', 'Tipe', 'Target', 'Proxied'].map((heading) => (
-                                  <th
-                                    key={heading}
-                                    className="border-b border-line bg-surface2/30 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
-                                  >
-                                    {heading}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {visibleRecords.map((rec) => (
-                                <tr
-                                  key={rec.id}
-                                  className="border-b border-line/60 last:border-0 hover:bg-surface2/50"
-                                >
-                                  <td className="px-4 py-2.5 font-mono text-[12px] text-ink">
-                                    {rec.name}
-                                  </td>
-                                  <td className="px-4 py-2.5">
-                                    <span className="rounded bg-track px-1.5 py-0.5 font-mono text-[11px] text-muted">
+                        <>
+                          <div className="divide-y divide-line/60 md:hidden">
+                            {visibleRecords.map((rec) => (
+                              <div key={rec.id} className="space-y-1 px-3.5 py-2.5 text-[12px]">
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <span className="shrink-0 rounded bg-track px-1.5 py-0.5 font-mono text-[10.5px] text-muted">
                                       {rec.type}
                                     </span>
-                                  </td>
-                                  <td className="max-w-[360px] break-all px-4 py-2.5 font-mono text-[12px] text-muted">
-                                    {rec.content}
-                                  </td>
-                                  <td className="px-4 py-2.5 text-[12px]">
-                                    {rec.proxied ? (
-                                      <span className="inline-flex items-center gap-1 rounded-full bg-warn/10 px-2 py-0.5 text-[11px] text-warn">
-                                        <Shield size={11} />
-                                        proxied
-                                      </span>
-                                    ) : (
-                                      <span className="text-muted">DNS only</span>
-                                    )}
-                                  </td>
+                                    <span className="break-all font-mono text-[12px] font-medium text-ink">
+                                      {rec.name}
+                                    </span>
+                                  </div>
+                                  {rec.proxied ? (
+                                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-warn/10 px-2 py-0.5 text-[10.5px] text-warn">
+                                      <Shield size={10} />
+                                      proxied
+                                    </span>
+                                  ) : (
+                                    <span className="shrink-0 text-[11px] text-muted">DNS only</span>
+                                  )}
+                                </div>
+                                <div className="break-all font-mono text-[11.5px] text-muted">
+                                  {rec.content}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="hidden overflow-x-auto md:block">
+                            <table className="w-full border-collapse text-left">
+                              <thead>
+                                <tr>
+                                  {['Nama', 'Tipe', 'Target', 'Proxied'].map((heading) => (
+                                    <th
+                                      key={heading}
+                                      className="border-b border-line bg-surface2/30 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
+                                    >
+                                      {heading}
+                                    </th>
+                                  ))}
                                 </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
+                              </thead>
+                              <tbody>
+                                {visibleRecords.map((rec) => (
+                                  <tr
+                                    key={rec.id}
+                                    className="border-b border-line/60 last:border-0 hover:bg-surface2/50"
+                                  >
+                                    <td className="px-4 py-2.5 font-mono text-[12px] text-ink">
+                                      {rec.name}
+                                    </td>
+                                    <td className="px-4 py-2.5">
+                                      <span className="rounded bg-track px-1.5 py-0.5 font-mono text-[11px] text-muted">
+                                        {rec.type}
+                                      </span>
+                                    </td>
+                                    <td className="max-w-[360px] break-all px-4 py-2.5 font-mono text-[12px] text-muted">
+                                      {rec.content}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-[12px]">
+                                      {rec.proxied ? (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-warn/10 px-2 py-0.5 text-[11px] text-warn">
+                                          <Shield size={11} />
+                                          proxied
+                                        </span>
+                                      ) : (
+                                        <span className="text-muted">DNS only</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
                       )}
                     </div>
                   ) : null}

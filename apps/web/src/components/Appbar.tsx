@@ -69,8 +69,8 @@ export function Appbar(): ReactNode {
         <span className="font-medium">{sectionLabel(pathname)}</span>
       </div>
 
-      <div className="ml-auto flex items-center gap-2">
-        <div className="relative">
+      <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-1.5 sm:gap-2">
+        <div className="relative min-w-0 flex-1 max-w-[220px] sm:flex-none sm:w-[220px] md:w-[270px] md:max-w-none">
           <Search
             size={13}
             className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
@@ -87,7 +87,7 @@ export function Appbar(): ReactNode {
             }}
             placeholder="Cari project, domain, zone…"
             aria-label="Cari"
-            className="w-[190px] rounded-[10px] border border-line bg-surface py-1.5 pl-8 pr-7 text-[12.5px] text-ink placeholder:text-muted focus:border-accent/50 focus:outline-none md:w-[270px]"
+            className="w-full rounded-[10px] border border-line bg-surface py-1.5 pl-8 pr-3 text-[12.5px] text-ink placeholder:text-muted focus:border-accent/50 focus:outline-none sm:pr-7"
           />
           {!search ? (
             <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line px-1 text-[10px] text-muted sm:block">

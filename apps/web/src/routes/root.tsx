@@ -10,11 +10,11 @@ export function RootLayout(): ReactNode {
   if (pathname === '/login') return <Outlet />;
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-dvh overflow-x-clip">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Appbar />
-        <main className="flex-1 px-3 py-4 md:px-5 md:py-5">
+        <main className="flex-1 px-3 py-3.5 sm:py-4 md:px-5 md:py-5">
           <Outlet />
         </main>
       </div>

@@ -25,7 +25,7 @@ export function UsageBar({ metric }: { metric: UsageMetric }): ReactNode {
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between text-[12.5px]">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-[12.5px]">
         <span className="text-ink">{metric.label}</span>
         <div className="flex items-center gap-2 tabular-nums">
           <span className="text-muted">

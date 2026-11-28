@@ -82,22 +82,22 @@ function ClickableKpiCard({
   return (
     <Link
       to={to}
-      className="card group block px-4 py-3.5 transition-colors hover:border-accent/40 hover:bg-surface2/50"
+      className="card group block px-3.5 py-3 transition-colors hover:border-accent/40 hover:bg-surface2/50 sm:px-4 sm:py-3.5"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[11.5px] uppercase tracking-[0.04em] text-muted">
-          {icon}
-          {label}
+        <span className="inline-flex min-w-0 items-center gap-1.5 truncate text-[11px] uppercase tracking-[0.04em] text-muted sm:text-[11.5px]">
+          <span className="shrink-0">{icon}</span>
+          <span className="truncate">{label}</span>
         </span>
         <ArrowUpRight
           size={13}
-          className="text-muted/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink"
+          className="shrink-0 text-muted/60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink"
         />
       </div>
-      <div className="mt-2 text-[25px] font-semibold leading-none tabular-nums text-ink">
+      <div className="mt-2 text-[22px] font-semibold leading-none tabular-nums text-ink sm:text-[25px]">
         {value}
       </div>
-      <div className="mt-1.5 truncate text-[11.5px] text-muted">{hint}</div>
+      <div className="mt-1.5 truncate text-[11px] text-muted sm:text-[11.5px]">{hint}</div>
     </Link>
   );
 }
@@ -283,7 +283,7 @@ export function DashboardPage(): ReactNode {
       ) : (
         <>
           {/* Row 1: 4 Clickable Executive KPIs */}
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
             <ClickableKpiCard
               to="/platforms"
               icon={<Layers size={12} />}
@@ -448,7 +448,7 @@ export function DashboardPage(): ReactNode {
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1.5 text-[10.5px]">
+                        <div className="flex flex-wrap items-center gap-1.5 pl-4 text-[10.5px] sm:pl-0">
                           {isTumbuh ? (
                             <Link
                               to="/platform/tumbuh"

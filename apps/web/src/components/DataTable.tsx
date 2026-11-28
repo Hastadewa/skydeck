@@ -61,44 +61,46 @@ export function DataTable<T>({
 
   return (
     <div className="card overflow-hidden">
-      <table className="w-full border-collapse text-left">
-        <thead>
-          {table.getHeaderGroups().map((group) => (
-            <tr key={group.id}>
-              {group.headers.map((header) => (
-                <th
-                  key={header.id}
-                  className="border-b border-line px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
-                >
-                  <button
-                    type="button"
-                    className="flex items-center gap-1"
-                    onClick={header.column.getToggleSortingHandler()}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left">
+          <thead>
+            {table.getHeaderGroups().map((group) => (
+              <tr key={group.id}>
+                {group.headers.map((header) => (
+                  <th
+                    key={header.id}
+                    className="whitespace-nowrap border-b border-line px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
                   >
-                    {flexRender(header.column.columnDef.header, header.getContext())}
-                    {header.column.getIsSorted() === 'asc' && <ArrowUp size={11} />}
-                    {header.column.getIsSorted() === 'desc' && <ArrowDown size={11} />}
-                  </button>
-                </th>
-              ))}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {visible.map((row) => (
-            <tr
-              key={row.id}
-              className="border-b border-line/60 last:border-0 hover:bg-surface2 motion-safe:transition-transform motion-safe:hover:-translate-y-0.5"
-            >
-              {row.getVisibleCells().map((cell) => (
-                <td key={cell.id} className="px-4 py-3 tabular-nums">
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                    <button
+                      type="button"
+                      className="flex items-center gap-1"
+                      onClick={header.column.getToggleSortingHandler()}
+                    >
+                      {flexRender(header.column.columnDef.header, header.getContext())}
+                      {header.column.getIsSorted() === 'asc' && <ArrowUp size={11} />}
+                      {header.column.getIsSorted() === 'desc' && <ArrowDown size={11} />}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {visible.map((row) => (
+              <tr
+                key={row.id}
+                className="border-b border-line/60 last:border-0 transition-colors hover:bg-surface2"
+              >
+                {row.getVisibleCells().map((cell) => (
+                  <td key={cell.id} className="px-4 py-3 tabular-nums">
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

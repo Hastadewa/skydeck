@@ -46,6 +46,7 @@
   body {
     background-color: var(--color-bg);
     color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
@@ -54,8 +55,22 @@
     -webkit-font-smoothing: antialiased;
   }
 
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
   ::selection {
     background-color: var(--color-accent-soft);
+  }
+}
+
+/* Mencegah iOS Safari melakukan auto-zoom saat mengetuk text field / dropdown */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 
@@ -69,6 +84,7 @@
   .icon-btn {
     display: grid;
     place-items: center;
+    flex-shrink: 0;
     width: 32px;
     height: 32px;
     border-radius: 10px;
