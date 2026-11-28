@@ -11,6 +11,7 @@ import { supabaseRoute } from './routes/supabase.js';
 import { cloudflareRoute } from './routes/cloudflare.js';
 import { domainsRoute } from './routes/domains.js';
 import { storageRoute } from './routes/storage.js';
+import { settingsRoute } from './routes/settings.js';
 import { envRoute } from './routes/env.js';
 
 const indexRoute = createRoute({
@@ -21,12 +22,21 @@ const indexRoute = createRoute({
   },
 });
 
+const platformAliasRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/platform',
+  beforeLoad: () => {
+    throw redirect({ to: '/platforms' });
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
   dashboardRoute,
   serverRoute,
   kuotaRoute,
+  platformAliasRoute,
   platformsRoute,
   tumbuhRoute,
   vercelRoute,
@@ -34,6 +44,7 @@ const routeTree = rootRoute.addChildren([
   cloudflareRoute,
   domainsRoute,
   storageRoute,
+  settingsRoute,
   envRoute,
 ]);
 

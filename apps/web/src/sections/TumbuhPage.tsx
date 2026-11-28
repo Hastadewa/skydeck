@@ -1,18 +1,51 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import type { ColumnDef } from '@tanstack/react-table';
-import { ArrowUpRight } from 'lucide-react';
-import type { TumbuhUserRow } from '@skydeck/shared';
-import { useTumbuh } from '../api/queries.js';
-import { DataTable } from '../components/DataTable.js';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import {
+  Activity,
+  ArrowLeft,
+  ArrowUpRight,
+  Banknote,
+  Camera,
+  ChevronDown,
+  FileText,
+  GraduationCap,
+  Image as ImageIcon,
+  Layers,
+  PenTool,
+  RefreshCw,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import type {
+  TumbuhActivityEvent,
+  TumbuhDailyPoint,
+  TumbuhOverview,
+  TumbuhUserRow,
+} from '@skydeck/shared';
+import { useTumbuh, useTumbuhUserDetail } from '../api/queries.js';
 import { PageHeader } from '../components/PageHeader.js';
+import {
+  CardRowsShimmer,
+  DetailPanelShimmer,
+  KpiGridShimmer,
+  RowListShimmer,
+  Shimmer,
+} from '../components/Shimmer.js';
+import { EmptyState, SectionError } from '../components/States.js';
+import { TumbuhLogo } from '../components/TumbuhLogo.js';
 import { formatDate, timeAgo } from '../lib/format.js';
 import {
   activityBucket,
   activityMeta,
   filterTumbuhUsers,
   formatDateTime,
+  formatRupiah,
+  formatShortDay,
   type TumbuhFilter,
 } from '../lib/tumbuh.js';
+import { useUi } from '../lib/ui.js';
+
+type SortKey = 'lastUsed' | 'reports' | 'created' | 'name';
 
 function KpiCard({
   label,
@@ -26,210 +59,842 @@ function KpiCard({
   return (
     <div className="card px-4 py-3.5">
       <div className="text-[11.5px] uppercase tracking-[0.04em] text-muted">{label}</div>
-      <div className="mt-1.5 text-[26px] font-semibold leading-none tabular-nums">{value}</div>
+      <div className="mt-1.5 text-[24px] font-semibold leading-none tabular-nums">{value}</div>
       <div className="mt-1.5 text-[11.5px] text-muted">{hint}</div>
     </div>
   );
 }
 
-const columns: ColumnDef<TumbuhUserRow, unknown>[] = [
-  {
-    id: 'user',
-    accessorKey: 'username',
-    header: 'User',
-    cell: ({ row }) => {
-      const user = row.original;
-      const isDemo = user.username.toLowerCase() === 'rina';
-      const subtitle = [user.displayName, user.tutoringName].filter(Boolean).join(' · ');
+function BimbelLogo({
+  logoPath,
+  alt,
+  size = 36,
+}: {
+  logoPath?: string | null;
+  alt: string;
+  size?: number;
+}): ReactNode {
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+  const src = logoPath ? `/api/platforms/tumbuh/logo?path=${encodeURIComponent(logoPath)}` : null;
 
-      return (
-        <div className="min-w-[160px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-mono text-[12.5px] font-medium text-ink">{user.username}</span>
-            {isDemo ? (
-              <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-ink">
-                demo
-              </span>
-            ) : null}
-            {!user.hasProfile ? (
-              <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
-                belum isi profil
-              </span>
-            ) : null}
-          </div>
-          {subtitle ? <div className="mt-0.5 text-[11.5px] text-muted">{subtitle}</div> : null}
-        </div>
-      );
+  if (!src || failedPath === logoPath) {
+    return <TumbuhLogo size={size} className="shrink-0" decorative />;
+  }
+
+  return (
+    <img
+      src={src}
+      alt={`Logo ${alt}`}
+      loading="lazy"
+      onError={() => setFailedPath(logoPath ?? null)}
+      style={{ width: size, height: size }}
+      className="shrink-0 rounded-[10px] border border-line bg-white object-contain p-0.5"
+    />
+  );
+}
+
+function OnboardingFunnel({ overview }: { overview: TumbuhOverview }): ReactNode {
+  const { summary, users } = overview;
+  const total = Math.max(1, summary.totalUsers);
+  const withBrandAsset = users.filter((u) => Boolean(u.logoPath || u.hasSignature)).length;
+
+  const steps = [
+    {
+      label: 'Daftar',
+      count: summary.totalUsers,
+      sub: 'total akun',
+      tone: 'bg-accent',
     },
-  },
-  {
-    id: 'status',
-    accessorFn: (row) => (row.lastUsedAt ? Date.parse(row.lastUsedAt) : 0),
-    header: 'Status',
-    cell: ({ row }) => {
-      const meta = activityMeta(activityBucket(row.original.lastUsedAt));
-      return (
-        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11.5px] ${meta.className}`}>
-          {meta.label}
-        </span>
-      );
+    {
+      label: 'Isi Profil',
+      count: summary.withProfile,
+      sub: 'profil bimbel',
+      tone: 'bg-accent/90',
     },
-  },
-  {
-    id: 'lastUsed',
-    accessorFn: (row) => (row.lastUsedAt ? Date.parse(row.lastUsedAt) : 0),
-    header: 'Terakhir dipakai',
-    cell: ({ row }) => {
-      const { lastUsedAt } = row.original;
-      if (!lastUsedAt) {
-        return <span className="text-[12.5px] text-muted">belum pernah</span>;
-      }
-      return (
-        <div title={formatDateTime(lastUsedAt)}>
-          <div className="text-[12.5px] text-ink">{timeAgo(lastUsedAt)}</div>
-          <div className="text-[11px] text-muted">{formatDateTime(lastUsedAt)}</div>
-        </div>
-      );
+    {
+      label: 'Logo / TTD',
+      count: withBrandAsset,
+      sub: `${summary.withLogo ?? 0} logo · ${summary.withSignature ?? 0} TTD`,
+      tone: 'bg-accent/80',
     },
-  },
-  {
-    id: 'activity',
-    accessorFn: (row) => row.reportCount * 1000 + row.studentCount,
-    header: 'Aktivitas',
-    cell: ({ row }) => {
-      const { studentCount, reportCount, lastReportAt } = row.original;
-      return (
+    {
+      label: 'Tambah Anak',
+      count: summary.withStudents ?? users.filter((u) => u.studentCount > 0).length,
+      sub: `${summary.totalStudents ?? 0} anak aktif`,
+      tone: 'bg-ok/85',
+    },
+    {
+      label: 'Catat Sesi',
+      count: summary.withReports,
+      sub: `${summary.totalReports ?? 0} laporan`,
+      tone: 'bg-ok',
+    },
+    {
+      label: 'Pakai Tarif',
+      count: summary.withPricing ?? users.filter((u) => (u.paidReportCount ?? 0) > 0).length,
+      sub: 'invoice / fee',
+      tone: 'bg-warn',
+    },
+  ];
+
+  return (
+    <section className="card p-4">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-[12.5px] text-ink">
-            {studentCount} anak · {reportCount} laporan
-          </div>
-          {lastReportAt ? (
-            <div className="text-[11px] text-muted">laporan {timeAgo(lastReportAt)}</div>
-          ) : null}
+          <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+            Funnel Onboarding & Adopsi Fitur
+          </h2>
+          <p className="mt-0.5 text-[11.5px] text-muted">
+            Konversi akun dari daftar hingga mencatat sesi dan tarif invoice.
+          </p>
         </div>
-      );
+        <span className="text-[11.5px] tabular-nums text-muted">
+          Konversi aktif sesi:{' '}
+          <strong className="font-semibold text-ink">
+            {summary.totalUsers > 0 ? Math.round((summary.withReports / total) * 100) : 0}%
+          </strong>
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        {steps.map((step) => {
+          const pct = summary.totalUsers > 0 ? Math.round((step.count / total) * 100) : 0;
+          return (
+            <div
+              key={step.label}
+              className="rounded-xl border border-line/70 bg-surface2/40 px-3 py-2.5"
+            >
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-[11px] font-medium text-muted">{step.label}</span>
+                <span className="text-[11px] font-medium tabular-nums text-muted">{pct}%</span>
+              </div>
+              <div className="mt-1 text-[20px] font-semibold leading-none tabular-nums text-ink">
+                {step.count}
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-track">
+                <div
+                  className={`h-full rounded-full ${step.tone}`}
+                  style={{ width: `${Math.max(step.count > 0 ? 4 : 0, pct)}%` }}
+                />
+              </div>
+              <div className="mt-1.5 truncate text-[10.5px] text-muted">{step.sub}</div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function DailyTrendCard({ points }: { points: TumbuhDailyPoint[] }): ReactNode {
+  const [range, setRange] = useState<14 | 30>(14);
+  const sliced = useMemo(() => points.slice(-range), [points, range]);
+
+  const totals = useMemo(() => {
+    let reports = 0;
+    let newUsers = 0;
+    let maxVal = 1;
+    for (const pt of sliced) {
+      reports += pt.reports;
+      newUsers += pt.newUsers;
+      maxVal = Math.max(maxVal, pt.reports, pt.newUsers);
+    }
+    return { reports, newUsers, maxVal };
+  }, [sliced]);
+
+  const firstDate = sliced[0]?.date;
+  const midDate = sliced[Math.floor(sliced.length / 2)]?.date;
+  const lastDate = sliced[sliced.length - 1]?.date;
+
+  return (
+    <section className="card flex flex-col justify-between p-4 lg:col-span-7">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+            Tren Harian (WIB)
+          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-3 text-[12px] text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-sm bg-accent" />
+              Sesi / Laporan:{' '}
+              <strong className="font-semibold tabular-nums text-ink">{totals.reports}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-sm bg-ok" />
+              Akun baru:{' '}
+              <strong className="font-semibold tabular-nums text-ink">{totals.newUsers}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1">
+          {([14, 30] as const).map((days) => (
+            <button
+              key={days}
+              type="button"
+              onClick={() => setRange(days)}
+              className={`rounded-lg border px-2 py-0.5 text-[11.5px] ${
+                range === days
+                  ? 'border-accent/40 bg-accent-soft font-medium text-accent-ink'
+                  : 'border-line bg-surface text-muted hover:text-ink'
+              }`}
+            >
+              {days} hari
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {sliced.length === 0 ? (
+        <div className="py-10 text-center text-[12px] text-muted">
+          Belum ada data tren harian.
+        </div>
+      ) : (
+        <div className="mt-4">
+          <div className="flex h-[150px] items-end gap-1 rounded-xl border border-line/60 bg-surface2/30 px-2.5 pb-2 pt-3">
+            {sliced.map((pt) => {
+              const repH = pt.reports > 0 ? Math.max(6, Math.round((pt.reports / totals.maxVal) * 100)) : 0;
+              const usrH = pt.newUsers > 0 ? Math.max(6, Math.round((pt.newUsers / totals.maxVal) * 100)) : 0;
+              const title = `${formatShortDay(pt.date)}: ${pt.reports} sesi, ${pt.newUsers} akun baru`;
+
+              return (
+                <div
+                  key={pt.date}
+                  title={title}
+                  className="group flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-t hover:bg-surface2"
+                >
+                  <div
+                    className="w-1/2 max-w-[10px] rounded-t-sm bg-accent/85 transition-all group-hover:bg-accent"
+                    style={{ height: `${repH}%` }}
+                  />
+                  <div
+                    className="w-1/2 max-w-[10px] rounded-t-sm bg-ok/85 transition-all group-hover:bg-ok"
+                    style={{ height: `${usrH}%` }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-1.5 flex items-center justify-between px-1 text-[10.5px] tabular-nums text-muted">
+            <span>{firstDate ? formatShortDay(firstDate) : ''}</span>
+            <span>{midDate ? formatShortDay(midDate) : ''}</span>
+            <span>{lastDate ? formatShortDay(lastDate) : ''}</span>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactNode {
+  const kindMeta = (kind: TumbuhActivityEvent['kind']) => {
+    if (kind === 'report') {
+      return {
+        label: 'Sesi',
+        className: 'bg-accent-soft text-accent-ink',
+        icon: <FileText size={11} />,
+      };
+    }
+    if (kind === 'student') {
+      return {
+        label: 'Anak',
+        className: 'bg-ok/10 text-ok',
+        icon: <GraduationCap size={11} />,
+      };
+    }
+    return {
+      label: 'Daftar',
+      className: 'bg-warn/10 text-warn',
+      icon: <UserPlus size={11} />,
+    };
+  };
+
+  return (
+    <section className="card flex flex-col p-4 lg:col-span-5">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <Activity size={13} className="text-accent" />
+          <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+            Aktivitas Terbaru
+          </h2>
+        </div>
+        <span className="text-[11px] tabular-nums text-muted">{events.length} terbaru</span>
+      </div>
+
+      {events.length === 0 ? (
+        <div className="py-10 text-center text-[12px] text-muted">
+          Belum ada aktivitas terbaru.
+        </div>
+      ) : (
+        <div className="max-h-[196px] divide-y divide-line/60 overflow-y-auto pr-1">
+          {events.map((ev) => {
+            const meta = kindMeta(ev.kind);
+            const actor = ev.tutoringName ? `${ev.tutoringName} (${ev.username})` : ev.username;
+
+            return (
+              <div key={ev.id} className="flex items-start justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${meta.className}`}
+                    >
+                      {meta.icon}
+                      {meta.label}
+                    </span>
+                    <span className="truncate text-[12px] font-medium text-ink">{actor}</span>
+                  </div>
+                  <p className="mt-0.5 truncate text-[11.5px] text-muted">{ev.detail}</p>
+                </div>
+                <span
+                  title={formatDateTime(ev.occurredAt)}
+                  className="shrink-0 text-[11px] tabular-nums text-muted"
+                >
+                  {timeAgo(ev.occurredAt)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SetupBadges({ user }: { user: TumbuhUserRow }): ReactNode {
+  const badges = [
+    { key: 'logo', label: 'Logo', active: Boolean(user.logoPath), icon: <ImageIcon size={10} /> },
+    { key: 'sig', label: 'TTD', active: Boolean(user.hasSignature), icon: <PenTool size={10} /> },
+    {
+      key: 'svc',
+      label: user.serviceCount ? `Layanan (${user.serviceCount})` : 'Layanan',
+      active: (user.serviceCount ?? 0) > 0,
+      icon: <Layers size={10} />,
     },
-  },
-  {
-    id: 'created',
-    accessorFn: (row) => Date.parse(row.createdAt) || 0,
-    header: 'Terdaftar',
-    cell: ({ row }) => (
-      <span className="text-[12.5px] text-muted">{formatDate(row.original.createdAt)}</span>
-    ),
-  },
-];
+    {
+      key: 'tch',
+      label: user.teacherCount ? `Guru (${user.teacherCount})` : 'Guru',
+      active: (user.teacherCount ?? 0) > 0,
+      icon: <Users size={10} />,
+    },
+    {
+      key: 'fee',
+      label: 'Tarif',
+      active: (user.paidReportCount ?? 0) > 0,
+      icon: <Banknote size={10} />,
+    },
+  ];
+
+  const activeBadges = badges.filter((b) => b.active);
+  if (activeBadges.length === 0) {
+    return <span className="text-[11.5px] text-muted/70">Belum setup</span>;
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {activeBadges.map((b) => (
+        <span
+          key={b.key}
+          className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[10.5px] text-ink"
+        >
+          <span className="text-muted">{b.icon}</span>
+          {b.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
+  const detailQuery = useTumbuhUserDetail(user.id, true);
+  const detail = detailQuery.data?.ok ? detailQuery.data.data : null;
+  const error = detailQuery.data && !detailQuery.data.ok ? detailQuery.data.error.message : null;
+
+  return (
+    <div className="space-y-3 border-t border-line bg-surface2/30 px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="text-[11.5px] text-muted">
+          {user.lastSignInAt
+            ? `Login terakhir ${timeAgo(user.lastSignInAt)} (${formatDateTime(user.lastSignInAt)})`
+            : 'Belum ada riwayat login tercatat'}
+        </div>
+
+        <button
+          type="button"
+          onClick={detailQuery.refetch}
+          className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-muted hover:text-ink"
+        >
+          <RefreshCw
+            size={11}
+            className={detailQuery.isFetching ? 'motion-safe:animate-spin' : undefined}
+          />
+          Segarkan detail
+        </button>
+      </div>
+
+      {error ? (
+        <SectionError message={error} onRetry={detailQuery.refetch} />
+      ) : detailQuery.isFetching && !detail ? (
+        <DetailPanelShimmer />
+      ) : detail ? (
+        <>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="rounded-lg border border-line/70 bg-surface px-3 py-2">
+              <div className="text-[10.5px] uppercase text-muted">Anak Didik</div>
+              <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-ink">
+                {detail.activeStudents} aktif
+              </div>
+              <div className="text-[10.5px] text-muted">{detail.archivedStudents} diarsipkan</div>
+            </div>
+            <div className="rounded-lg border border-line/70 bg-surface px-3 py-2">
+              <div className="text-[10.5px] uppercase text-muted">Foto & Jurnal</div>
+              <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-ink">
+                {detail.totalPhotos} foto
+              </div>
+              <div className="text-[10.5px] text-muted">{detail.totalJournals} jurnal mengajar</div>
+            </div>
+            <div className="rounded-lg border border-line/70 bg-surface px-3 py-2">
+              <div className="text-[10.5px] uppercase text-muted">Layanan & Guru</div>
+              <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-ink">
+                {detail.services.length} layanan
+              </div>
+              <div className="text-[10.5px] text-muted">{detail.teachers.length} guru tambahan</div>
+            </div>
+            <div className="rounded-lg border border-line/70 bg-surface px-3 py-2">
+              <div className="text-[10.5px] uppercase text-muted">Nilai Sesi Tercatat</div>
+              <div className="mt-0.5 text-[15px] font-semibold tabular-nums text-ink">
+                {formatRupiah(detail.totalSessionFee)}
+              </div>
+              <div className="text-[10.5px] text-muted">
+                {user.paidReportCount ?? 0} sesi bertarif
+              </div>
+            </div>
+          </div>
+
+          {detail.services.length > 0 || detail.teachers.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-3 text-[11.5px]">
+              {detail.services.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-muted">Layanan:</span>
+                  {detail.services.map((svc) => (
+                    <span
+                      key={`${svc.name}-${svc.format}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-0.5 text-ink"
+                    >
+                      {svc.name}
+                      <span className="rounded bg-track px-1 text-[10px] text-muted">
+                        {svc.format}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+
+              {detail.teachers.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-muted">Guru:</span>
+                  {detail.teachers.map((name) => (
+                    <span
+                      key={name}
+                      className="rounded-md border border-line bg-surface px-2 py-0.5 text-ink"
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            <div className="border-b border-line/70 bg-surface2/40 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+              5 Sesi / Laporan Terbaru ({detail.recentReports.length})
+            </div>
+            {detail.recentReports.length === 0 ? (
+              <p className="px-3 py-3 text-[12px] text-muted">
+                Bimbel ini belum pernah mencatat sesi atau laporan harian.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[12px]">
+                  <thead>
+                    <tr>
+                      {['Tanggal', 'Topik', 'Layanan & Guru', 'Kehadiran', 'Tarif', 'Foto'].map(
+                        (h) => (
+                          <th
+                            key={h}
+                            className="border-b border-line/70 bg-surface2/20 px-3 py-1.5 text-[10.5px] font-medium uppercase tracking-[0.04em] text-muted"
+                          >
+                            {h}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {detail.recentReports.map((rep) => (
+                      <tr
+                        key={rep.id}
+                        className="border-b border-line/60 last:border-0 hover:bg-surface2/40"
+                      >
+                        <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">
+                          {rep.reportDate ? formatShortDay(rep.reportDate) : formatDate(rep.createdAt)}
+                        </td>
+                        <td className="max-w-[260px] truncate px-3 py-2 font-medium text-ink">
+                          {rep.topic || '—'}
+                        </td>
+                        <td className="px-3 py-2 text-muted">
+                          <span>{rep.serviceName || 'Reguler'}</span>
+                          <span className="ml-1.5 rounded bg-track px-1 py-0.5 text-[10px]">
+                            {rep.serviceFormat}
+                          </span>
+                          {rep.teacherName ? (
+                            <span className="ml-1.5 text-[11px]">· {rep.teacherName}</span>
+                          ) : null}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 text-muted">
+                          {rep.attendance || '—'}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">
+                          {formatRupiah(rep.sessionFee)}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">
+                          {rep.photoCount > 0 ? (
+                            <span className="inline-flex items-center gap-1 text-ink">
+                              <Camera size={11} />
+                              {rep.photoCount}
+                            </span>
+                          ) : (
+                            '0'
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
+  );
+}
 
 export function TumbuhPage(): ReactNode {
+  const { search } = useUi();
   const query = useTumbuh();
   const [filter, setFilter] = useState<TumbuhFilter>('all');
+  const [sortBy, setSortBy] = useState<SortKey>('lastUsed');
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const error = query.data && !query.data.ok ? query.data.error.message : null;
   const overview = query.data?.ok ? query.data.data : null;
   const users = overview?.users ?? [];
-  const filteredUsers = useMemo(() => filterTumbuhUsers(users, filter), [users, filter]);
+
+  const withLogoCount = useMemo(() => users.filter((u) => Boolean(u.logoPath)).length, [users]);
+  const stuckCount = useMemo(
+    () => users.filter((u) => !u.hasProfile || u.studentCount === 0).length,
+    [users],
+  );
+
+  const visibleUsers = useMemo(() => {
+    const base = filterTumbuhUsers(users, filter);
+    const q = search.trim().toLowerCase();
+    const searched = q
+      ? base.filter((u) =>
+          `${u.username} ${u.displayName} ${u.tutoringName}`.toLowerCase().includes(q),
+        )
+      : base;
+
+    return [...searched].sort((a, b) => {
+      if (sortBy === 'reports') {
+        return b.reportCount - a.reportCount || b.studentCount - a.studentCount;
+      }
+      if (sortBy === 'created') {
+        return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
+      }
+      if (sortBy === 'name') {
+        return (a.tutoringName || a.username).localeCompare(b.tutoringName || b.username);
+      }
+      const aMs = a.lastUsedAt ? Date.parse(a.lastUsedAt) : -1;
+      const bMs = b.lastUsedAt ? Date.parse(b.lastUsedAt) : -1;
+      return bMs - aMs || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
+    });
+  }, [users, filter, search, sortBy]);
 
   const filterButtons: Array<{ id: TumbuhFilter; label: string; count?: number }> = [
     { id: 'all', label: 'Semua', count: overview?.summary.totalUsers },
     { id: '24h', label: 'Aktif 24 jam', count: overview?.summary.active24h },
     { id: '7d', label: 'Aktif 7 hari', count: overview?.summary.active7d },
     { id: 'reports', label: 'Punya laporan', count: overview?.summary.withReports },
+    { id: 'logo', label: 'Punya logo', count: withLogoCount },
+    { id: 'stuck', label: 'Macet onboarding', count: stuckCount },
   ];
+
+  const toggleRow = (id: string) => {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   return (
     <div className="space-y-4">
+      <div>
+        <Link
+          to="/platforms"
+          className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-ink"
+        >
+          <ArrowLeft size={13} />
+          Kembali ke Platform
+        </Link>
+      </div>
+
       <PageHeader
         title="Tumbuh"
-        subtitle="Semua akun terdaftar, user aktif, dan waktu terakhir aplikasi dipakai."
+        subtitle="Analitik onboarding, tren harian, feed aktivitas, logo bimbel, dan detail per akun — klik baris bimbel untuk melihat detail sesi & layanan."
         url={overview?.appUrl ?? 'https://tumbuh.hastadewa.my.id'}
         onRefresh={query.refetch}
         isFetching={query.isFetching}
         fetchedAt={query.data?.ok ? query.data.fetchedAt : null}
       />
 
-      {overview ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard
-            label="User aktif (24 jam)"
-            value={overview.summary.active24h}
-            hint={`dari ${overview.summary.totalUsers} total akun`}
-          />
-          <KpiCard
-            label="User aktif (7 hari)"
-            value={overview.summary.active7d}
-            hint={`aktif 30 hari: ${overview.summary.active30d}`}
-          />
-          <KpiCard
-            label="Total akun"
-            value={overview.summary.totalUsers}
-            hint={`${overview.summary.withProfile} isi profil · ${overview.summary.withReports} buat laporan`}
-          />
-          <KpiCard
-            label="Terakhir dipakai"
-            value={
-              <span className="text-[20px]">
-                {overview.summary.lastUsedAt ? timeAgo(overview.summary.lastUsedAt) : '—'}
-              </span>
-            }
-            hint={formatDateTime(overview.summary.lastUsedAt)}
-          />
+      {error ? (
+        <SectionError message={error} onRetry={query.refetch} />
+      ) : query.isFetching && !overview ? (
+        <div className="space-y-4">
+          <KpiGridShimmer count={4} />
+          <div className="card space-y-3 p-4">
+            <Shimmer className="h-3.5 w-48" />
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <Shimmer key={i} className="h-[88px] rounded-xl" />
+              ))}
+            </div>
+          </div>
+          <div className="grid gap-3 lg:grid-cols-12">
+            <div className="card space-y-3 p-4 lg:col-span-7">
+              <Shimmer className="h-3.5 w-32" />
+              <Shimmer className="h-[150px] w-full rounded-xl" />
+            </div>
+            <div className="card space-y-3 p-4 lg:col-span-5">
+              <Shimmer className="h-3.5 w-36" />
+              <CardRowsShimmer rows={4} />
+            </div>
+          </div>
+          <RowListShimmer rows={5} withAvatar />
         </div>
-      ) : query.isFetching && !error ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((index) => (
-            <div key={index} className="card h-[104px] motion-safe:animate-pulse bg-track/40" />
-          ))}
-        </div>
-      ) : null}
+      ) : overview ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiCard
+              label="User aktif (24 jam)"
+              value={overview.summary.active24h}
+              hint={`dari ${overview.summary.totalUsers} total akun`}
+            />
+            <KpiCard
+              label="User aktif (7 hari)"
+              value={overview.summary.active7d}
+              hint={`aktif 30 hari: ${overview.summary.active30d}`}
+            />
+            <KpiCard
+              label="Total akun"
+              value={overview.summary.totalUsers}
+              hint={`${overview.summary.withProfile} profil · ${withLogoCount} logo · ${overview.summary.withSignature ?? 0} TTD`}
+            />
+            <KpiCard
+              label="Total sesi tercatat"
+              value={overview.summary.totalReports ?? 0}
+              hint={`${overview.summary.totalStudents ?? 0} anak · ${overview.summary.totalPhotos ?? 0} foto · ${overview.summary.totalJournals ?? 0} jurnal`}
+            />
+          </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {filterButtons.map((btn) => {
-            const active = filter === btn.id;
-            return (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => setFilter(btn.id)}
-                className={`inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-[12px] ${
-                  active
-                    ? 'border-accent/40 bg-accent-soft font-medium text-accent-ink'
-                    : 'border-line bg-surface text-muted hover:text-ink'
-                }`}
+          <OnboardingFunnel overview={overview} />
+
+          <div className="grid gap-3 lg:grid-cols-12">
+            <DailyTrendCard points={overview.dailyTrend ?? []} />
+            <ActivityFeedCard events={overview.recentEvents ?? []} />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {filterButtons.map((btn) => {
+                const active = filter === btn.id;
+                return (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => setFilter(btn.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-[12px] ${
+                      active
+                        ? 'border-accent/40 bg-accent-soft font-medium text-accent-ink'
+                        : 'border-line bg-surface text-muted hover:text-ink'
+                    }`}
+                  >
+                    <span>{btn.label}</span>
+                    {btn.count !== undefined ? (
+                      <span className="tabular-nums opacity-75">{btn.count}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                aria-label="Urutkan user"
+                className="rounded-[10px] border border-line bg-surface px-2.5 py-1 text-[12px] text-ink focus:border-accent/50 focus:outline-none"
               >
-                <span>{btn.label}</span>
-                {btn.count !== undefined ? (
-                  <span className="tabular-nums opacity-75">{btn.count}</span>
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
+                <option value="lastUsed">Urut: Terakhir dipakai</option>
+                <option value="reports">Urut: Laporan terbanyak</option>
+                <option value="created">Urut: Terbaru daftar</option>
+                <option value="name">Urut: Nama A–Z</option>
+              </select>
 
-        {overview ? (
-          <a
-            href={overview.dashboardUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-ink"
-          >
-            Supabase project
-            <ArrowUpRight size={13} />
-          </a>
-        ) : null}
-      </div>
+              <a
+                href={overview.dashboardUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-[10px] border border-line bg-surface px-2.5 py-1 text-[12px] text-muted hover:text-ink"
+              >
+                Supabase
+                <ArrowUpRight size={12} />
+              </a>
+            </div>
+          </div>
 
-      <div className="overflow-x-auto">
-        <DataTable
-          columns={columns}
-          rows={filteredUsers}
-          isLoading={query.isFetching && !query.data}
-          error={error}
-          onRetry={query.refetch}
-          emptyText="Belum ada user yang cocok dengan filter."
-          initialSorting={[{ id: 'lastUsed', desc: true }]}
-        />
-      </div>
+          {visibleUsers.length === 0 ? (
+            <EmptyState text="Belum ada user yang cocok dengan filter atau pencarian." />
+          ) : (
+            <div className="card overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr>
+                      {['Bimbel & User', 'Setup Fitur', 'Status', 'Terakhir dipakai', 'Aktivitas', 'Terdaftar'].map(
+                        (heading) => (
+                          <th
+                            key={heading}
+                            className="border-b border-line bg-surface2/40 px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
+                          >
+                            {heading}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleUsers.map((user) => {
+                      const open = Boolean(expanded[user.id]);
+                      const isDemo = user.username.toLowerCase() === 'rina';
+                      const subtitle = [user.displayName, user.tutoringName]
+                        .filter(Boolean)
+                        .join(' · ');
+                      const meta = activityMeta(activityBucket(user.lastUsedAt));
+
+                      return (
+                        <Fragment key={user.id}>
+                          <tr
+                            onClick={() => toggleRow(user.id)}
+                            className={`cursor-pointer border-b border-line/60 transition-colors hover:bg-surface2/60 ${
+                              open ? 'bg-surface2/40' : ''
+                            }`}
+                          >
+                            <td className="px-4 py-3">
+                              <div className="flex min-w-[210px] items-center gap-2.5">
+                                <ChevronDown
+                                  size={14}
+                                  className={`shrink-0 text-muted transition-transform ${
+                                    open ? 'rotate-0' : '-rotate-90'
+                                  }`}
+                                />
+                                <BimbelLogo
+                                  logoPath={user.logoPath}
+                                  alt={user.tutoringName || user.username}
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="font-mono text-[12.5px] font-medium text-ink">
+                                      {user.username}
+                                    </span>
+                                    {isDemo ? (
+                                      <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-ink">
+                                        demo
+                                      </span>
+                                    ) : null}
+                                    {!user.hasProfile ? (
+                                      <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
+                                        belum isi profil
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  {subtitle ? (
+                                    <div className="mt-0.5 truncate text-[11.5px] text-muted">
+                                      {subtitle}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="px-4 py-3">
+                              <SetupBadges user={user} />
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <span
+                                className={`inline-flex rounded-full px-2 py-0.5 text-[11.5px] ${meta.className}`}
+                              >
+                                {meta.label}
+                              </span>
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3">
+                              {user.lastUsedAt ? (
+                                <div title={formatDateTime(user.lastUsedAt)}>
+                                  <div className="text-[12.5px] text-ink">
+                                    {timeAgo(user.lastUsedAt)}
+                                  </div>
+                                  <div className="text-[11px] text-muted">
+                                    {formatDateTime(user.lastUsedAt)}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="text-[12.5px] text-muted">belum pernah</span>
+                              )}
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3">
+                              <div className="text-[12.5px] tabular-nums text-ink">
+                                {user.studentCount} anak · {user.reportCount} laporan
+                              </div>
+                              <div className="text-[11px] tabular-nums text-muted">
+                                {user.journalCount ?? 0} jurnal · {user.photoCount ?? 0} foto
+                              </div>
+                            </td>
+
+                            <td className="whitespace-nowrap px-4 py-3 text-[12.5px] tabular-nums text-muted">
+                              {formatDate(user.createdAt)}
+                            </td>
+                          </tr>
+
+                          {open ? (
+                            <tr className="border-b border-line">
+                              <td colSpan={6} className="p-0">
+                                <BimbelDetailPanel user={user} />
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }

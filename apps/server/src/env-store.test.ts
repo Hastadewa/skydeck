@@ -114,4 +114,45 @@ describe('buildEnvEntries & persistEnvUpdates', () => {
     expect(await reloader.sync()).toBe(true);
     expect(config.cloudflareToken).toBe('cf_manual_edit_777');
   });
+
+  it('menyimpan, menyamarkan secret, dan auto-reload variabel R2_*', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'skydeck-env-r2-'));
+    tempDirs.push(dir);
+    const envFile = join(dir, '.env');
+    await writeFile(envFile, 'AUTH_SECRET=tetap_utuh\n', 'utf8');
+
+    const config = baseConfig();
+    const cache = createTtlCache();
+
+    const saved = await persistEnvUpdates({
+      envFile,
+      config,
+      cache,
+      updates: {
+        R2_ACCOUNT_ID: 'acc_r2_123',
+        R2_BUCKET: 'tumbuh-media',
+        R2_ACCESS_KEY_ID: 'r2key_1234567890abcd',
+        R2_SECRET_ACCESS_KEY: 'r2sec_1234567890wxyz',
+      },
+    });
+    expect(saved.ok).toBe(true);
+    expect(config.r2AccountId).toBe('acc_r2_123');
+    expect(config.r2Bucket).toBe('tumbuh-media');
+    expect(config.r2AccessKeyId).toBe('r2key_1234567890abcd');
+    expect(config.r2SecretAccessKey).toBe('r2sec_1234567890wxyz');
+
+    const entries = buildEnvEntries(config);
+    expect(entries.find((e) => e.key === 'R2_ACCOUNT_ID')).toMatchObject({
+      secret: false,
+      value: 'acc_r2_123',
+    });
+    expect(entries.find((e) => e.key === 'R2_ACCESS_KEY_ID')).toMatchObject({
+      secret: true,
+      value: 'r2ke••••abcd',
+    });
+    expect(entries.find((e) => e.key === 'R2_SECRET_ACCESS_KEY')).toMatchObject({
+      secret: true,
+      value: 'r2se••••wxyz',
+    });
+  });
 });

@@ -3,6 +3,7 @@ import { AlertCircle, Database, Info, Triangle } from 'lucide-react';
 import type { ProviderUsage } from '@skydeck/shared';
 import { useUsage } from '../api/queries.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { ProviderUsageShimmer } from '../components/Shimmer.js';
 import { SectionError } from '../components/States.js';
 import { UsageBar } from '../components/UsageBar.js';
 import { UsageChart } from '../components/UsageChart.js';
@@ -168,9 +169,7 @@ export function UsagePage(): ReactNode {
       {error ? (
         <SectionError message={error} onRetry={query.refetch} />
       ) : query.isFetching && !report ? (
-        <div className="card flex items-center justify-center p-12 text-[13px] text-muted">
-          Memuat data pemakaian kuota…
-        </div>
+        <ProviderUsageShimmer />
       ) : report ? (
         <div className="space-y-6">
           {vercelProviders.length > 0 ? (

@@ -1,10 +1,13 @@
+import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { TumbuhOverview } from '@skydeck/shared';
 import { buildApp } from '../app.js';
+import { createTtlCache } from '../cache.js';
 import type { Config } from '../env.js';
 import type { Providers } from '../providers/index.js';
 import type { TumbuhService } from '../providers/tumbuh.js';
 import { signSession } from '../auth/session.js';
+import { registerTumbuh } from './tumbuh.js';
 
 const config: Config = {
   port: 3000,
@@ -108,6 +111,95 @@ describe('/api/platforms/tumbuh', () => {
     await app.inject({ method: 'GET', url: '/api/platforms/tumbuh?force=1', headers });
     expect(calls).toBe(2);
 
+    await app.close();
+  });
+
+  it('memvalidasi path logo dan menyajikan gambar dari R2 lewat proxy terproteksi', async () => {
+    const app = appWith({ overview: async () => sample });
+
+    const unauth = await app.inject({
+      method: 'GET',
+      url: '/api/platforms/tumbuh/logo?path=logos/bimbel/logo-1234.webp',
+    });
+    expect(unauth.statusCode).toBe(401);
+
+    const badPath = await app.inject({
+      method: 'GET',
+      url: '/api/platforms/tumbuh/logo?path=tutors/secret/photo.webp',
+      headers,
+    });
+    expect(badPath.statusCode).toBe(400);
+
+    const noR2 = await app.inject({
+      method: 'GET',
+      url: '/api/platforms/tumbuh/logo?path=logos/bimbel/logo-1234.webp',
+      headers,
+    });
+    expect(noR2.statusCode).toBe(404);
+    await app.close();
+
+    // Uji proxy sukses dengan mock fetchFn
+    const directApp = Fastify();
+    registerTumbuh(directApp, {
+      config: {
+        ...config,
+        r2AccountId: 'acc123',
+        r2AccessKeyId: 'AKIA',
+        r2SecretAccessKey: 'SECRET',
+      },
+      cache: createTtlCache(),
+      tumbuh: { overview: async () => sample },
+      fetchFn: async () =>
+        new Response(Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
+          status: 200,
+          headers: { 'content-type': 'image/png' },
+        }),
+    });
+
+    const ok = await directApp.inject({
+      method: 'GET',
+      url: '/api/platforms/tumbuh/logo?path=logos/qur-ania/logo-f2a35e81.webp',
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers['content-type']).toBe('image/png');
+    expect(ok.headers['cache-control']).toBe('private, max-age=3600');
+    expect(ok.rawPayload.length).toBe(4);
+    await directApp.close();
+  });
+
+  it('menyajikan detail per user dengan validasi UUID dan cache', async () => {
+    let calls = 0;
+    const uid = '4494788a-23b7-43e7-8ae2-c412196c6f63';
+    const app = appWith({
+      overview: async () => sample,
+      userDetail: async (id) => {
+        calls += 1;
+        return {
+          userId: id,
+          activeStudents: 3,
+          archivedStudents: 0,
+          totalPhotos: 4,
+          totalJournals: 1,
+          totalSessionFee: 150000,
+          services: [{ name: 'Privat', format: 'manual' }],
+          teachers: [],
+          recentReports: [],
+        };
+      },
+    });
+
+    const bad = await app.inject({ method: 'GET', url: '/api/platforms/tumbuh/users/invalid', headers });
+    expect(bad.statusCode).toBe(400);
+
+    const r1 = await app.inject({ method: 'GET', url: `/api/platforms/tumbuh/users/${uid}`, headers });
+    expect(r1.statusCode).toBe(200);
+    expect(r1.json().data.totalSessionFee).toBe(150000);
+
+    await app.inject({ method: 'GET', url: `/api/platforms/tumbuh/users/${uid}`, headers });
+    expect(calls).toBe(1);
+
+    await app.inject({ method: 'GET', url: `/api/platforms/tumbuh/users/${uid}?force=1`, headers });
+    expect(calls).toBe(2);
     await app.close();
   });
 });

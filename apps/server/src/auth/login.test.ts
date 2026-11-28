@@ -65,6 +65,29 @@ describe('POST /api/auth/login', () => {
     await app.close();
   });
 
+  it('menerima login 1-field passphrase tanpa username', async () => {
+    const app = makeApp();
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { passphrase: ` ${PASSWORD} ` },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ ok: true });
+
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { passphrase: 'frasa salah' },
+    });
+    expect(bad.statusCode).toBe(401);
+    expect(bad.json()).toEqual({
+      ok: false,
+      error: { code: 'unauthorized', message: 'Passphrase salah' },
+    });
+    await app.close();
+  });
+
   it('menolak password salah tanpa cookie', async () => {
     const app = makeApp();
     const res = await app.inject({

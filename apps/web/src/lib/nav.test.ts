@@ -10,7 +10,8 @@ describe('sectionLabel', () => {
     expect(sectionLabel('/storage')).toBe('Storage');
     expect(sectionLabel('/server')).toBe('Server');
     expect(sectionLabel('/kuota')).toBe('Kuota');
-    expect(sectionLabel('/env')).toBe('Env');
+    expect(sectionLabel('/settings')).toBe('Pengaturan');
+    expect(sectionLabel('/env')).toBe('Pengaturan');
     expect(sectionLabel('/unknown')).toBe('Dashboard');
   });
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
 import { ArrowUpRight, Check, TriangleAlert } from 'lucide-react';
 import type { AttentionItem } from '../lib/aggregate.js';
 
@@ -13,43 +14,54 @@ export function AttentionList({ items }: { items: AttentionItem[] }): ReactNode 
       </header>
 
       {items.length === 0 ? (
-        <div className="flex items-center gap-2 px-4 py-5 text-[13px] text-muted">
+        <div className="flex items-center gap-2 px-4 py-3.5 text-[12.5px] text-muted">
           <Check size={14} className="text-ok" />
-          Tidak ada yang perlu perhatian.
+          Semua platform, domain, kuota, dan monitor terpantau aman.
         </div>
       ) : (
         <ul className="divide-y divide-line/60">
-          {items.map((item) => (
-            <li key={item.key}>
-              {item.href ? (
-                <a
-                  href={item.href}
-                  target={item.href.startsWith('http') ? '_blank' : undefined}
-                  rel="noreferrer"
-                  className="flex items-center gap-2.5 px-4 py-2.5 text-[13px] hover:bg-surface2"
-                >
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      item.tone === 'danger' ? 'bg-danger' : 'bg-warn'
-                    }`}
-                  />
-                  <span className="font-mono text-[12.5px]">{item.label}</span>
-                  <span className="text-muted">{item.detail}</span>
+          {items.map((item) => {
+            const content = (
+              <>
+                <span
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                    item.tone === 'danger' ? 'bg-danger' : 'bg-warn'
+                  }`}
+                />
+                <span className="font-mono text-[12.5px] text-ink">{item.label}</span>
+                <span className="text-muted">{item.detail}</span>
+                {item.href ? (
                   <ArrowUpRight size={12} className="ml-auto shrink-0 text-muted" />
-                </a>
-              ) : (
-                <div className="flex items-center gap-2.5 px-4 py-2.5 text-[13px]">
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      item.tone === 'danger' ? 'bg-danger' : 'bg-warn'
-                    }`}
-                  />
-                  <span className="font-mono text-[12.5px]">{item.label}</span>
-                  <span className="text-muted">{item.detail}</span>
-                </div>
-              )}
-            </li>
-          ))}
+                ) : null}
+              </>
+            );
+
+            return (
+              <li key={item.key}>
+                {item.href ? (
+                  item.href.startsWith('/') ? (
+                    <Link
+                      to={item.href}
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-[13px] transition-colors hover:bg-surface2"
+                    >
+                      {content}
+                    </Link>
+                  ) : (
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-2.5 px-4 py-2.5 text-[13px] transition-colors hover:bg-surface2"
+                    >
+                      {content}
+                    </a>
+                  )
+                ) : (
+                  <div className="flex items-center gap-2.5 px-4 py-2.5 text-[13px]">{content}</div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

@@ -26,6 +26,10 @@ export interface Config {
   vercelTeamId?: string;
   supabaseToken: string;
   cloudflareToken: string;
+  r2AccountId?: string;
+  r2Bucket?: string;
+  r2AccessKeyId?: string;
+  r2SecretAccessKey?: string;
   cacheTtlMs: number;
   domainsCacheTtlMs: number;
   domainsFile: string;
@@ -68,6 +72,12 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
     ...(raw.VERCEL_TEAM_ID ? { vercelTeamId: raw.VERCEL_TEAM_ID } : {}),
     supabaseToken: raw.SUPABASE_TOKEN ?? '',
     cloudflareToken: raw.CLOUDFLARE_TOKEN ?? '',
+    ...(raw.R2_ACCOUNT_ID?.trim() ? { r2AccountId: raw.R2_ACCOUNT_ID.trim() } : {}),
+    ...(raw.R2_BUCKET?.trim() ? { r2Bucket: raw.R2_BUCKET.trim() } : {}),
+    ...(raw.R2_ACCESS_KEY_ID?.trim() ? { r2AccessKeyId: raw.R2_ACCESS_KEY_ID.trim() } : {}),
+    ...(raw.R2_SECRET_ACCESS_KEY?.trim()
+      ? { r2SecretAccessKey: raw.R2_SECRET_ACCESS_KEY.trim() }
+      : {}),
     cacheTtlMs: env.CACHE_TTL_MS,
     domainsCacheTtlMs: env.DOMAINS_CACHE_TTL_MS,
     domainsFile: raw.DOMAINS_FILE || './domains.json',

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   inspectS3Bucket,
+  listS3Buckets,
+  parseListBucketsXml,
   parseListObjectsV2Xml,
   signS3GetHeaders,
   summarizeStorageObjects,
@@ -54,6 +56,30 @@ describe('storage/s3', () => {
     expect(summary.byExtension[0]).toEqual({ label: '.webp', count: 2, bytes: 200000 });
     expect(summary.byPrefix[0]).toEqual({ label: 'user-1/', count: 2, bytes: 200000 });
     expect(summary.recentObjects[0]?.key).toBe('user-1/rep-1/foto2.webp');
+    expect(summary.largestObjects[0]?.key).toBe('user-1/rep-1/foto1.webp');
+  });
+
+  it('mem-parse ListBuckets XML dan mendukung auto-discover semua bucket', async () => {
+    const listBucketsXml = `<?xml version="1.0" encoding="UTF-8"?>
+<ListAllMyBucketsResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
+  <Buckets>
+    <Bucket><Name>bengkel</Name><CreationDate>2025-09-01T00:00:00.000Z</CreationDate></Bucket>
+    <Bucket><Name>tumbuh</Name><CreationDate>2026-11-19T00:00:00.000Z</CreationDate></Bucket>
+  </Buckets>
+</ListAllMyBucketsResult>`;
+
+    expect(parseListBucketsXml(listBucketsXml)).toEqual([
+      { name: 'bengkel', createdAt: '2025-09-01T00:00:00.000Z' },
+      { name: 'tumbuh', createdAt: '2026-11-19T00:00:00.000Z' },
+    ]);
+
+    const discovered = await listS3Buckets({
+      endpoint: 'https://acc123.r2.cloudflarestorage.com',
+      accessKeyId: 'AKIA',
+      secretAccessKey: 'SECRET',
+      fetchFn: async () => new Response(listBucketsXml, { status: 200 }),
+    });
+    expect(discovered.map((b) => b.name)).toEqual(['bengkel', 'tumbuh']);
   });
 
   it('melist objek bucket lewat inspectS3Bucket', async () => {

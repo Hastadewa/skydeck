@@ -7,6 +7,7 @@ import { useCloudflare, useDeleteDomain, useDomains, useSaveDomain } from '../ap
 import { DataTable } from '../components/DataTable.js';
 import { ExpiryBar } from '../components/ExpiryBar.js';
 import { PageHeader } from '../components/PageHeader.js';
+import { RowListShimmer } from '../components/Shimmer.js';
 import { EmptyState, SectionError } from '../components/States.js';
 import { formatDate, formatDays } from '../lib/format.js';
 import { useUi } from '../lib/ui.js';
@@ -403,7 +404,7 @@ export function DomainPage(): ReactNode {
           <KpiCard
             label="Total domain"
             value={stats.total}
-            hint={stats.unknown > 0 ? `${stats.unknown} belum ada tgl exp` : 'dipantau di Skydeck'}
+            hint={stats.unknown > 0 ? `${stats.unknown} belum ada tgl exp` : 'dipantau di Control Tower'}
           />
           <KpiCard label="Segera exp (< 30h)" value={stats.under30} hint="butuh perpanjangan" />
           <KpiCard label="30–60 hari" value={stats.mid} hint="siapkan perpanjangan" />
@@ -469,20 +470,16 @@ export function DomainPage(): ReactNode {
             <SectionError message={cfError} onRetry={cfQuery.refetch} />
             <div className="flex justify-end">
               <Link
-                to="/env"
+                to="/settings"
                 className="inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12px] text-muted hover:text-ink"
               >
                 <KeyRound size={12} />
-                Periksa / Atur Token Cloudflare di Env
+                Periksa / Atur Token Cloudflare di Pengaturan
               </Link>
             </div>
           </div>
         ) : cfQuery.isFetching && zones.length === 0 ? (
-          <div className="card divide-y divide-line">
-            {[0, 1].map((idx) => (
-              <div key={idx} className="h-[58px] bg-track/40 motion-safe:animate-pulse" />
-            ))}
-          </div>
+          <RowListShimmer rows={2} />
         ) : groupedZones.length === 0 ? (
           <EmptyState
             text={

@@ -220,13 +220,60 @@ export interface TumbuhUserRow {
   username: string;
   displayName: string;
   tutoringName: string;
+  logoPath?: string | null;
+  hasSignature?: boolean;
   hasProfile: boolean;
   studentCount: number;
   reportCount: number;
+  photoCount?: number;
+  journalCount?: number;
+  serviceCount?: number;
+  teacherCount?: number;
+  paidReportCount?: number;
   createdAt: string;
   lastSignInAt: string | null;
   lastReportAt: string | null;
   lastUsedAt: string | null;
+}
+
+export interface TumbuhDailyPoint {
+  date: string;
+  newUsers: number;
+  reports: number;
+}
+
+export interface TumbuhActivityEvent {
+  id: string;
+  kind: 'report' | 'student' | 'signup';
+  username: string;
+  tutoringName: string;
+  detail: string;
+  occurredAt: string;
+}
+
+export interface TumbuhReportSample {
+  id: string;
+  reportDate: string;
+  topic: string;
+  serviceName: string;
+  serviceFormat: string;
+  attendance: string;
+  teacherName: string;
+  sessionFee: number | null;
+  photoCount: number;
+  createdAt: string;
+}
+
+export interface TumbuhUserDetail {
+  userId: string;
+  activeStudents: number;
+  archivedStudents: number;
+  totalPhotos: number;
+  totalJournals: number;
+  totalSessionFee: number;
+  services: Array<{ name: string; format: string }>;
+  teachers: string[];
+  recentReports: TumbuhReportSample[];
 }
 
 export interface TumbuhOverview {
@@ -237,11 +284,21 @@ export interface TumbuhOverview {
     totalUsers: number;
     withProfile: number;
     withReports: number;
+    withLogo?: number;
+    withSignature?: number;
+    withStudents?: number;
+    withPricing?: number;
+    totalStudents?: number;
+    totalReports?: number;
+    totalPhotos?: number;
+    totalJournals?: number;
     active24h: number;
     active7d: number;
     active30d: number;
     lastUsedAt: string | null;
   };
+  dailyTrend?: TumbuhDailyPoint[];
+  recentEvents?: TumbuhActivityEvent[];
   users: TumbuhUserRow[];
 }
 
@@ -324,6 +381,7 @@ export interface StorageBucketDetail {
   byExtension: StorageBreakdownItem[];
   byPrefix: StorageBreakdownItem[];
   recentObjects: StorageObjectSample[];
+  largestObjects?: StorageObjectSample[];
 }
 
 export interface StorageSourceStatus {

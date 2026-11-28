@@ -16,6 +16,7 @@ import type {
   SupabaseProjectRow,
   SystemMetrics,
   TumbuhOverview,
+  TumbuhUserDetail,
   UsageReport,
   VercelProjectRow,
 } from '@skydeck/shared';
@@ -53,18 +54,59 @@ const ENDPOINTS = {
   },
 } as const satisfies Record<string, ApiEndpointConfig>;
 
+const CACHE_PREFIX = 'ct.cache.';
+
+interface StoredCacheEntry<T> {
+  savedAt: number;
+  data: ApiResponse<T>;
+}
+
+function readBrowserCache<T>(key: string, maxAgeMs: number): StoredCacheEntry<T> | null {
+  try {
+    const raw = sessionStorage.getItem(`${CACHE_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as StoredCacheEntry<T>;
+    if (!parsed || typeof parsed.savedAt !== 'number' || !parsed.data?.ok) return null;
+    if (Date.now() - parsed.savedAt > maxAgeMs) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeBrowserCache<T>(key: string, data: ApiResponse<T>): void {
+  if (!data.ok) return;
+  try {
+    const payload: StoredCacheEntry<T> = { savedAt: Date.now(), data };
+    sessionStorage.setItem(`${CACHE_PREFIX}${key}`, JSON.stringify(payload));
+  } catch {
+    /* abaikan bila quota penuh */
+  }
+}
+
 function forceFetch<T>(endpoint: ApiEndpointConfig): Promise<ApiResponse<T>> {
   return queryClient.fetchQuery({
     queryKey: [endpoint.key],
-    queryFn: () => fetchApi<T>(endpoint.path, { force: true }),
+    queryFn: async () => {
+      const res = await fetchApi<T>(endpoint.path, { force: true });
+      writeBrowserCache(endpoint.key, res);
+      return res;
+    },
     staleTime: 0,
   });
 }
 
 function useApi<T>(endpoint: ApiEndpointConfig, enabled = true) {
+  const cachedEntry = enabled ? readBrowserCache<T>(endpoint.key, endpoint.staleTime) : null;
   return useQuery({
     queryKey: [endpoint.key],
-    queryFn: () => fetchApi<T>(endpoint.path),
+    queryFn: async () => {
+      const res = await fetchApi<T>(endpoint.path);
+      writeBrowserCache(endpoint.key, res);
+      return res;
+    },
+    initialData: cachedEntry?.data,
+    initialDataUpdatedAt: cachedEntry?.savedAt,
     placeholderData: keepPreviousData,
     staleTime: endpoint.staleTime,
     enabled,
@@ -97,6 +139,15 @@ export const useDomains = () => shape<DomainRow[]>(ENDPOINTS.domains, useApi(END
 export const useUsage = () => shape<UsageReport>(ENDPOINTS.usage, useApi(ENDPOINTS.usage));
 export const useTumbuh = (enabled = true) =>
   shape<TumbuhOverview>(ENDPOINTS.tumbuh, useApi(ENDPOINTS.tumbuh, enabled));
+
+export function useTumbuhUserDetail(userId: string, enabled: boolean): ApiQuery<TumbuhUserDetail> {
+  const endpoint: ApiEndpointConfig = {
+    key: `tumbuh-user-detail:${userId}`,
+    path: `/api/platforms/tumbuh/users/${encodeURIComponent(userId)}`,
+    staleTime: FIVE_MINUTES_MS,
+  };
+  return shape<TumbuhUserDetail>(endpoint, useApi<TumbuhUserDetail>(endpoint, enabled));
+}
 export const useAccounts = (enabled = true) =>
   shape<ManagedAccount[]>(ENDPOINTS.accounts, useApi(ENDPOINTS.accounts, enabled));
 export const useMonitors = (enabled = true) =>
@@ -204,6 +255,7 @@ export function useUpdateEnv() {
       void forceFetch(ENDPOINTS.vercel);
       void forceFetch(ENDPOINTS.cloudflare);
       void forceFetch(ENDPOINTS.usage);
+      void queryClient.invalidateQueries({ queryKey: [ENDPOINTS.storage.key] });
     },
   });
 }
@@ -376,11 +428,24 @@ export function refreshAllQueries(): void {
 }
 
 export function useSystem() {
+  const cached = readBrowserCache<SystemMetrics>('system', FIVE_MINUTES_MS);
   return useQuery({
     queryKey: ['system'],
-    queryFn: () => fetchApi<SystemMetrics>('/api/system'),
-    refetchInterval: 5000,
-    staleTime: 0,
+    queryFn: async () => {
+      const res = await fetchApi<SystemMetrics>('/api/system');
+      if (res.ok && res.data.platform === 'Cloudflare Edge') {
+        writeBrowserCache('system', res);
+      }
+      return res;
+    },
+    initialData: cached?.data,
+    initialDataUpdatedAt: cached?.savedAt,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (data?.ok && data.data.platform === 'Cloudflare Edge') return false;
+      return 30_000;
+    },
+    staleTime: 30_000,
     retry: false,
   });
 }

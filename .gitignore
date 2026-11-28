@@ -10,3 +10,4 @@ usage-limits.json
 *.log
 .DS_Store
 .superpowers
+.wrangler

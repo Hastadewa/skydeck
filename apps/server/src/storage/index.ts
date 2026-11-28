@@ -11,7 +11,7 @@ import { createAccountStore, type AccountStore } from '../accounts/store.js';
 import type { Config } from '../env.js';
 import { fetchJson as defaultFetchJson, UpstreamError, type FetchJson } from '../fetcher.js';
 import { parsePgTimestamp } from '../providers/tumbuh.js';
-import { inspectS3Bucket, summarizeStorageObjects } from './s3.js';
+import { inspectS3Bucket, listS3Buckets, summarizeStorageObjects } from './s3.js';
 
 const R2_FREE_QUOTA_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB
 
@@ -188,16 +188,27 @@ export interface StorageService {
 export function createStorageService(
   config: Pick<
     Config,
-    'cloudflareToken' | 'supabaseToken' | 'vercelToken' | 'vercelTeamId' | 'accountsFile' | 'storageFile'
+    | 'cloudflareToken'
+    | 'supabaseToken'
+    | 'vercelToken'
+    | 'vercelTeamId'
+    | 'accountsFile'
+    | 'storageFile'
+    | 'r2AccountId'
+    | 'r2Bucket'
+    | 'r2AccessKeyId'
+    | 'r2SecretAccessKey'
   >,
   {
     accounts: accountStore,
     fetchJson = defaultFetchJson,
     inspectS3 = inspectS3Bucket,
+    listS3 = listS3Buckets,
   }: {
     accounts?: AccountStore;
     fetchJson?: FetchJson;
     inspectS3?: typeof inspectS3Bucket;
+    listS3?: typeof listS3Buckets;
   } = {},
 ): StorageService {
   const accounts = accountStore ?? createAccountStore(config);
@@ -277,6 +288,7 @@ export function createStorageService(
                     byExtension: stats.byExtension,
                     byPrefix: stats.byPrefix,
                     recentObjects: stats.recentObjects,
+                    largestObjects: stats.largestObjects,
                   });
                 }
               } catch {
@@ -430,18 +442,99 @@ export function createStorageService(
     }
   }
 
+  async function resolveEnvR2Buckets(): Promise<{
+    buckets: Array<StoredBucketConfig & { fromEnv: true; createdAt?: string | null }>;
+    error: string | null;
+  }> {
+    const accountId = config.r2AccountId?.trim() ?? '';
+    const rawBucket = config.r2Bucket?.trim() ?? '';
+    const accessKeyId = config.r2AccessKeyId?.trim() ?? '';
+    const secretAccessKey = config.r2SecretAccessKey?.trim() ?? '';
+    if (!accountId || !accessKeyId || !secretAccessKey) {
+      return { buckets: [], error: null };
+    }
+
+    const endpoint = `https://${accountId}.r2.cloudflarestorage.com`;
+    const autoAll = !rawBucket || rawBucket === '*' || rawBucket.toLowerCase() === 'all';
+
+    if (autoAll) {
+      try {
+        const discovered = await listS3({
+          endpoint,
+          accessKeyId,
+          secretAccessKey,
+          region: 'auto',
+        });
+        return {
+          buckets: discovered.map((item) => ({
+            id: `env-r2:${item.name}`,
+            label: 'Cloudflare R2 (.env)',
+            kind: 'r2' as const,
+            accountId,
+            endpoint,
+            bucket: item.name,
+            region: 'auto',
+            accessKeyId,
+            secretAccessKey,
+            quotaGb: 10,
+            fromEnv: true as const,
+            createdAt: item.createdAt,
+          })),
+          error: null,
+        };
+      } catch (err) {
+        return {
+          buckets: [],
+          error: err instanceof Error ? err.message : 'Gagal auto-discover bucket R2',
+        };
+      }
+    }
+
+    const names = [...new Set(rawBucket.split(',').map((b) => b.trim()).filter(Boolean))];
+    return {
+      buckets: names.map((bucket) => ({
+        id: `env-r2:${bucket}`,
+        label: 'Cloudflare R2 (.env)',
+        kind: 'r2' as const,
+        accountId,
+        endpoint,
+        bucket,
+        region: 'auto',
+        accessKeyId,
+        secretAccessKey,
+        quotaGb: 10,
+        fromEnv: true as const,
+      })),
+      error: null,
+    };
+  }
+
   async function loadS3Buckets(): Promise<{
     status: StorageSourceStatus;
     buckets: StorageBucketDetail[];
   }> {
-    const stored = await readStoredBuckets(file);
-    if (stored.length === 0) {
+    const [stored, envResolved] = await Promise.all([
+      readStoredBuckets(file),
+      resolveEnvR2Buckets(),
+    ]);
+    const storedKeys = new Set(
+      stored.map((item) => `${item.endpoint.toLowerCase()}::${item.bucket.toLowerCase()}`),
+    );
+    const envBuckets = envResolved.buckets.filter(
+      (item) => !storedKeys.has(`${item.endpoint.toLowerCase()}::${item.bucket.toLowerCase()}`),
+    );
+    const allItems: Array<StoredBucketConfig & { fromEnv?: boolean; createdAt?: string | null }> = [
+      ...envBuckets,
+      ...stored,
+    ];
+
+    if (allItems.length === 0) {
       return {
         status: {
           source: 's3_bucket',
           label: 'Bucket R2 / S3',
-          available: true,
-          error: null,
+          available: !envResolved.error,
+          error: envResolved.error,
           bucketCount: 0,
         },
         buckets: [],
@@ -449,7 +542,7 @@ export function createStorageService(
     }
 
     const buckets: StorageBucketDetail[] = await Promise.all(
-      stored.map(async (item) => {
+      allItems.map(async (item) => {
         const quotaBytes =
           item.quotaGb !== undefined && item.quotaGb !== null
             ? Math.round(item.quotaGb * 1024 * 1024 * 1024)
@@ -462,6 +555,8 @@ export function createStorageService(
             ? `https://dash.cloudflare.com/${encodeURIComponent(item.accountId)}/r2/default/buckets/${encodeURIComponent(item.bucket)}`
             : null;
 
+        const bucketId = item.fromEnv ? item.id : `s3:${item.id}`;
+
         try {
           const inspected = await inspectS3({
             endpoint: item.endpoint,
@@ -472,7 +567,7 @@ export function createStorageService(
           });
 
           return {
-            id: `s3:${item.id}`,
+            id: bucketId,
             provider: 's3_bucket' as const,
             name: item.bucket,
             accountLabel: item.label,
@@ -485,19 +580,20 @@ export function createStorageService(
               quotaBytes && quotaBytes > 0
                 ? Math.round((inspected.totalBytes / quotaBytes) * 100)
                 : null,
-            createdAt: null,
+            createdAt: item.createdAt ?? null,
             lastUploadAt: inspected.lastUploadAt,
             truncated: inspected.truncated,
-            customConfigId: item.id,
+            ...(item.fromEnv ? {} : { customConfigId: item.id }),
             dashboardUrl,
             error: null,
             byExtension: inspected.byExtension,
             byPrefix: inspected.byPrefix,
             recentObjects: inspected.recentObjects,
+            largestObjects: inspected.largestObjects,
           };
         } catch (err) {
           return {
-            id: `s3:${item.id}`,
+            id: bucketId,
             provider: 's3_bucket' as const,
             name: item.bucket,
             accountLabel: item.label,
@@ -507,14 +603,15 @@ export function createStorageService(
             totalBytes: 0,
             quotaBytes,
             percent: null,
-            createdAt: null,
+            createdAt: item.createdAt ?? null,
             lastUploadAt: null,
-            customConfigId: item.id,
+            ...(item.fromEnv ? {} : { customConfigId: item.id }),
             dashboardUrl,
             error: err instanceof Error ? err.message : 'Gagal membaca bucket S3/R2',
             byExtension: [],
             byPrefix: [],
             recentObjects: [],
+            largestObjects: [],
           };
         }
       }),
@@ -525,7 +622,7 @@ export function createStorageService(
         source: 's3_bucket',
         label: 'Bucket R2 / S3',
         available: true,
-        error: null,
+        error: envResolved.error,
         bucketCount: buckets.length,
       },
       buckets,
@@ -540,7 +637,9 @@ export function createStorageService(
         loadSupabaseStorage(),
       ]);
 
-      const buckets = [...s3Res.buckets, ...cfRes.buckets, ...sbRes.buckets];
+      const buckets = [...s3Res.buckets, ...cfRes.buckets, ...sbRes.buckets].sort(
+        (a, b) => b.totalBytes - a.totalBytes || b.objectCount - a.objectCount || a.name.localeCompare(b.name),
+      );
       const totalObjects = buckets.reduce((sum, b) => sum + b.objectCount, 0);
       const totalBytes = buckets.reduce((sum, b) => sum + b.totalBytes, 0);
 

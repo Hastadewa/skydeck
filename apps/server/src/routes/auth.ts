@@ -43,13 +43,22 @@ export function registerAuth(
     const count = withinWindow ? entry.count : 0;
     const resetAt = withinWindow ? entry.resetAt : timestamp + WINDOW_MS;
 
-    const body = (request.body ?? {}) as { username?: unknown; password?: unknown };
+    const body = (request.body ?? {}) as {
+      passphrase?: unknown;
+      username?: unknown;
+      password?: unknown;
+    };
+    const isPassphraseMode = typeof body.passphrase === 'string';
     const username = typeof body.username === 'string' ? body.username : '';
-    const password = typeof body.password === 'string' ? body.password : '';
+    const secret = isPassphraseMode
+      ? (body.passphrase as string).trim()
+      : typeof body.password === 'string'
+        ? body.password
+        : '';
 
-    const usernameMatches = username === config.authUsername;
+    const usernameMatches = isPassphraseMode ? true : username === config.authUsername;
     const passwordMatches = await verifyPassword(
-      password,
+      secret,
       usernameMatches ? config.authPasswordHash : DUMMY_HASH,
     );
 
@@ -57,7 +66,10 @@ export function registerAuth(
       attempts.set(request.ip, { count: count + 1, resetAt });
       return reply.status(401).send({
         ok: false,
-        error: { code: 'unauthorized', message: 'Username atau password salah' },
+        error: {
+          code: 'unauthorized',
+          message: isPassphraseMode ? 'Passphrase salah' : 'Username atau password salah',
+        },
       });
     }
 
@@ -65,7 +77,7 @@ export function registerAuth(
 
     const maxAge = config.authSessionDays * 24 * 60 * 60;
     const exp = Math.floor(timestamp / 1000) + maxAge;
-    const token = signSession({ sub: username, exp }, config.authSecret);
+    const token = signSession({ sub: config.authUsername || 'owner', exp }, config.authSecret);
 
     return reply.header('set-cookie', cookie(token, maxAge)).send({ ok: true });
   });

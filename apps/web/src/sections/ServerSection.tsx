@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { ServiceRow, SystemMetrics } from '@skydeck/shared';
 import { useSystem } from '../api/queries.js';
+import { KpiGridShimmer, RowListShimmer } from '../components/Shimmer.js';
 import { Sparkline } from '../components/Sparkline.js';
 import { SectionError } from '../components/States.js';
 import {
@@ -163,13 +164,9 @@ export function ServerSection(): ReactNode {
       </div>
 
       {!response ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((index) => (
-            <div
-              key={index}
-              className="card h-[104px] motion-safe:animate-pulse bg-track/40"
-            />
-          ))}
+        <div className="space-y-3">
+          <KpiGridShimmer count={4} />
+          <RowListShimmer rows={2} />
         </div>
       ) : !response.ok ? (
         <SectionError message={response.error.message} onRetry={retry} />

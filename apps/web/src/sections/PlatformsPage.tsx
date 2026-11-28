@@ -40,8 +40,10 @@ import {
   useUpdateCustomPlatform,
   useVercel,
 } from '../api/queries.js';
+import { DetailPanelShimmer, RowListShimmer } from '../components/Shimmer.js';
 import { EmptyState } from '../components/States.js';
 import { StatusDot, type DeploymentStatus } from '../components/StatusDot.js';
+import { TumbuhLogo } from '../components/TumbuhLogo.js';
 import { formatBytes, formatDate, formatDays, timeAgo } from '../lib/format.js';
 import { buildPlatformList, type PlatformItem } from '../lib/platforms.js';
 import { formatDateTime } from '../lib/tumbuh.js';
@@ -405,7 +407,7 @@ function SupabaseActivityAndDetail({ item }: { item: PlatformItem }): ReactNode 
             — data aktivitas user & update tabel tidak tersedia saat database dipause.
           </p>
         ) : detailQuery.isFetching && !detail ? (
-          <div className="h-16 rounded-lg bg-track/40 motion-safe:animate-pulse" />
+          <DetailPanelShimmer />
         ) : detail ? (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2.5 text-[12px] sm:grid-cols-4">
@@ -1022,7 +1024,7 @@ export function PlatformsPage(): ReactNode {
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to="/env"
+            to="/settings"
             className="inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] text-muted hover:text-ink"
           >
             <KeyRound size={13} />
@@ -1084,7 +1086,9 @@ export function PlatformsPage(): ReactNode {
         ))}
       </div>
 
-      {visible.length === 0 ? (
+      {platforms.length === 0 && (vercel.isFetching || supabase.isFetching) ? (
+        <RowListShimmer rows={5} />
+      ) : visible.length === 0 ? (
         <EmptyState
           text={
             platforms.length === 0
@@ -1100,22 +1104,28 @@ export function PlatformsPage(): ReactNode {
               ? item.primaryUrl.replace(/^https?:\/\//, '').split('/')[0]?.toLowerCase()
               : null;
             const primaryHealth = primaryHost ? healthByHost.get(primaryHost) : undefined;
+            const isTumbuh =
+              item.supabase?.name.trim().toLowerCase() === 'tumbuh' ||
+              item.name.trim().toLowerCase() === 'tumbuh';
 
             return (
               <div key={item.key}>
-                <button
-                  type="button"
-                  onClick={() => setExpanded((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
-                  aria-expanded={open}
-                  className="flex w-full flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface2/60"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-surface2/60">
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
+                    aria-expanded={open}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
                     <ChevronDown
                       size={15}
                       className={`shrink-0 text-muted transition-transform ${
                         open ? 'rotate-0' : '-rotate-90'
                       }`}
                     />
+                    {isTumbuh ? (
+                      <TumbuhLogo size={24} decorative className="shrink-0" />
+                    ) : null}
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-[13.5px] font-semibold text-ink">
@@ -1166,9 +1176,31 @@ export function PlatformsPage(): ReactNode {
                         </div>
                       )}
                     </div>
-                  </div>
+                  </button>
 
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    {isTumbuh ? (
+                      <Link
+                        to="/platform/tumbuh"
+                        className="inline-flex items-center gap-1 rounded-lg border border-accent/40 bg-accent-soft px-2.5 py-1 text-[11.5px] font-medium text-accent-ink hover:opacity-90"
+                      >
+                        <Users size={12} />
+                        Monitor User
+                        <ArrowUpRight size={11} />
+                      </Link>
+                    ) : null}
+                    {item.primaryUrl && primaryHealth?.state !== 'inactive_dns' ? (
+                      <a
+                        href={item.primaryUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={`Buka ${item.primaryUrl}`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[11px] text-muted hover:text-ink"
+                      >
+                        Web
+                        <ArrowUpRight size={11} />
+                      </a>
+                    ) : null}
                     {item.vercel ? (
                       <span className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-0.5 text-muted">
                         <Triangle size={10} />
@@ -1194,7 +1226,7 @@ export function PlatformsPage(): ReactNode {
                       </span>
                     ) : null}
                   </div>
-                </button>
+                </div>
 
                 {open ? (
                   <PlatformDetailPanel

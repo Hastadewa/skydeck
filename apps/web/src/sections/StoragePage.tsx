@@ -29,6 +29,7 @@ import {
   useDeleteStorageBucket,
   useStorage,
 } from '../api/queries.js';
+import { KpiGridShimmer, RowListShimmer, Shimmer } from '../components/Shimmer.js';
 import { EmptyState, SectionError } from '../components/States.js';
 import { formatBytes, formatDate, timeAgo } from '../lib/format.js';
 import { formatDateTime } from '../lib/tumbuh.js';
@@ -307,7 +308,7 @@ function AddBucketModal({ onClose }: { onClose: () => void }): ReactNode {
 
           <p className="text-[11px] text-muted">
             Kredensial disimpan lokal di <span className="font-mono">storage.json</span> (gitignored)
-            dan hanya dipakai server Skydeck untuk membaca metadata daftar objek (<span className="font-mono">ListObjectsV2</span>).
+            dan hanya dipakai server Control Tower untuk membaca metadata daftar objek (<span className="font-mono">ListObjectsV2</span>).
           </p>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -399,6 +400,9 @@ function BucketDetailPanel({
   deleting: boolean;
 }): ReactNode {
   const tone = percentTone(bucket.percent);
+  const [fileTab, setFileTab] = useState<'recent' | 'largest'>('recent');
+  const largest = bucket.largestObjects ?? [];
+  const displayedObjects = fileTab === 'largest' && largest.length > 0 ? largest : bucket.recentObjects;
 
   return (
     <div className="space-y-3 border-t border-line bg-surface2/25 p-4">
@@ -511,12 +515,38 @@ function BucketDetailPanel({
       </div>
 
       <div className="overflow-hidden rounded-xl border border-line bg-surface">
-        <div className="flex items-center justify-between border-b border-line/70 bg-surface2/40 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-surface2/40 px-3 py-2">
           <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
-            File Terbaru ({bucket.recentObjects.length})
+            {fileTab === 'largest' ? 'File Terbesar' : 'File Terbaru'} ({displayedObjects.length})
           </span>
+          {largest.length > 0 ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setFileTab('recent')}
+                className={`rounded-md px-2 py-0.5 text-[11px] ${
+                  fileTab === 'recent'
+                    ? 'bg-accent-soft font-medium text-accent-ink'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                Terbaru
+              </button>
+              <button
+                type="button"
+                onClick={() => setFileTab('largest')}
+                className={`rounded-md px-2 py-0.5 text-[11px] ${
+                  fileTab === 'largest'
+                    ? 'bg-accent-soft font-medium text-accent-ink'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                Terbesar
+              </button>
+            </div>
+          ) : null}
         </div>
-        {bucket.recentObjects.length === 0 ? (
+        {displayedObjects.length === 0 ? (
           <p className="px-3 py-3 text-[12px] text-muted">
             Belum ada file di dalam bucket ini.
           </p>
@@ -536,9 +566,9 @@ function BucketDetailPanel({
                 </tr>
               </thead>
               <tbody>
-                {bucket.recentObjects.map((obj) => (
+                {displayedObjects.map((obj) => (
                   <tr
-                    key={`${obj.key}-${obj.lastModified ?? ''}`}
+                    key={`${fileTab}-${obj.key}-${obj.lastModified ?? ''}`}
                     className="border-b border-line/60 last:border-0 hover:bg-surface2/40"
                   >
                     <td className="max-w-[380px] break-all px-3 py-2 font-mono text-[11.5px] text-ink">
@@ -601,15 +631,15 @@ function SourceStatusCard({
                   Hubungkan via R2 Access Key
                 </button>
                 <span>·</span>
-                <Link to="/env" className="inline-flex items-center gap-1 hover:text-ink">
+                <Link to="/settings" className="inline-flex items-center gap-1 hover:text-ink">
                   <KeyRound size={11} />
-                  Cek Env
+                  Pengaturan
                 </Link>
               </>
             ) : (
-              <Link to="/env" className="inline-flex items-center gap-1 hover:text-ink">
+              <Link to="/settings" className="inline-flex items-center gap-1 hover:text-ink">
                 <KeyRound size={11} />
-                Atur di Env
+                Atur di Pengaturan
               </Link>
             )}
           </div>
@@ -721,13 +751,20 @@ export function StoragePage(): ReactNode {
       {error ? (
         <SectionError message={error} onRetry={query.refetch} />
       ) : query.isFetching && !overview ? (
-        <div className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((idx) => (
-              <div key={idx} className="card h-[96px] bg-track/40 motion-safe:animate-pulse" />
+        <div className="space-y-4">
+          <KpiGridShimmer count={4} />
+          <div className="grid gap-3 md:grid-cols-3">
+            {[0, 1, 2].map((idx) => (
+              <div key={idx} className="card space-y-2.5 px-3.5 py-3">
+                <div className="flex items-center justify-between">
+                  <Shimmer className="h-3.5 w-28" />
+                  <Shimmer className="h-5 w-16 rounded-full" />
+                </div>
+                <Shimmer className="h-3 w-44" />
+              </div>
             ))}
           </div>
-          <div className="card h-[140px] bg-track/40 motion-safe:animate-pulse" />
+          <RowListShimmer rows={4} />
         </div>
       ) : (
         <>

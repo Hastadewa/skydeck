@@ -69,6 +69,7 @@ describe('createStorageService', () => {
           byExtension: [{ label: '.webp', count: 12, bytes: 2_500_000 }],
           byPrefix: [{ label: 'u1/', count: 12, bytes: 2_500_000 }],
           recentObjects: [{ key: 'u1/new.webp', sizeBytes: 100_000, lastModified: '2026-11-27T01:00:00.000Z' }],
+          largestObjects: [{ key: 'u1/new.webp', sizeBytes: 100_000, lastModified: '2026-11-27T01:00:00.000Z' }],
           truncated: false,
         }),
       },
@@ -96,5 +97,104 @@ describe('createStorageService', () => {
 
     expect(await svc.removeBucket(added.id)).toBe(true);
     expect(await svc.removeBucket('nope')).toBe(false);
+  });
+
+  it('otomatis memuat bucket Cloudflare R2 dari konfigurasi .env (termasuk multi-bucket koma)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'skydeck-storage-env-'));
+    tempDirs.push(dir);
+
+    const inspectedBuckets: string[] = [];
+    const svc = createStorageService(
+      {
+        cloudflareToken: '',
+        supabaseToken: '',
+        vercelToken: '',
+        accountsFile: join(dir, 'accounts.json'),
+        storageFile: join(dir, 'storage.json'),
+        r2AccountId: 'acc999',
+        r2Bucket: 'tumbuh-assets, backup-media',
+        r2AccessKeyId: 'AKIA_ENV',
+        r2SecretAccessKey: 'SECRET_ENV',
+      },
+      {
+        inspectS3: async (opts) => {
+          inspectedBuckets.push(`${opts.endpoint}::${opts.bucket}`);
+          return {
+            objectCount: 5,
+            totalBytes: 1_000_000,
+            lastUploadAt: '2026-11-28T01:00:00.000Z',
+            byExtension: [{ label: '.webp', count: 5, bytes: 1_000_000 }],
+            byPrefix: [{ label: 'reports/', count: 5, bytes: 1_000_000 }],
+            recentObjects: [
+              { key: 'reports/1.webp', sizeBytes: 200_000, lastModified: '2026-11-28T01:00:00.000Z' },
+            ],
+            largestObjects: [
+              { key: 'reports/1.webp', sizeBytes: 200_000, lastModified: '2026-11-28T01:00:00.000Z' },
+            ],
+            truncated: false,
+          };
+        },
+      },
+    );
+
+    const res = await svc.overview();
+    expect(inspectedBuckets).toEqual([
+      'https://acc999.r2.cloudflarestorage.com::tumbuh-assets',
+      'https://acc999.r2.cloudflarestorage.com::backup-media',
+    ]);
+    expect(res.summary).toEqual({
+      totalBuckets: 2,
+      totalObjects: 10,
+      totalBytes: 2_000_000,
+    });
+    expect(res.buckets[0]).toMatchObject({
+      id: 'env-r2:backup-media',
+      name: 'backup-media',
+      accountLabel: 'Cloudflare R2 (.env)',
+    });
+    expect(res.buckets[0]?.customConfigId).toBeUndefined();
+  });
+
+  it('auto-discover semua bucket R2 saat R2_BUCKET kosong atau "*"', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'skydeck-storage-auto-'));
+    tempDirs.push(dir);
+
+    const svc = createStorageService(
+      {
+        cloudflareToken: '',
+        supabaseToken: '',
+        vercelToken: '',
+        accountsFile: join(dir, 'accounts.json'),
+        storageFile: join(dir, 'storage.json'),
+        r2AccountId: 'acc999',
+        r2Bucket: '*',
+        r2AccessKeyId: 'AKIA_ENV',
+        r2SecretAccessKey: 'SECRET_ENV',
+      },
+      {
+        listS3: async () => [
+          { name: 'schedo', createdAt: '2026-06-01T00:00:00.000Z' },
+          { name: 'bengkel', createdAt: '2025-09-01T00:00:00.000Z' },
+        ],
+        inspectS3: async (opts) => ({
+          objectCount: opts.bucket === 'bengkel' ? 40 : 2,
+          totalBytes: opts.bucket === 'bengkel' ? 5_000_000 : 1_000,
+          lastUploadAt: '2026-11-28T01:00:00.000Z',
+          byExtension: [],
+          byPrefix: [],
+          recentObjects: [],
+          largestObjects: [],
+          truncated: false,
+        }),
+      },
+    );
+
+    const res = await svc.overview();
+    expect(res.buckets.map((b) => b.name)).toEqual(['bengkel', 'schedo']);
+    expect(res.summary).toEqual({
+      totalBuckets: 2,
+      totalObjects: 42,
+      totalBytes: 5_001_000,
+    });
   });
 });

@@ -10,6 +10,10 @@ export type ManagedEnvKey =
   | 'VERCEL_TOKEN'
   | 'VERCEL_TEAM_ID'
   | 'CLOUDFLARE_TOKEN'
+  | 'R2_ACCOUNT_ID'
+  | 'R2_BUCKET'
+  | 'R2_ACCESS_KEY_ID'
+  | 'R2_SECRET_ACCESS_KEY'
   | 'TUMBUH_SUPABASE_REF'
   | 'CACHE_TTL_MS'
   | 'USAGE_CACHE_TTL_MS'
@@ -74,11 +78,59 @@ export const MANAGED_ENV_SPECS: readonly EnvFieldSpec[] = [
     },
   },
   {
+    key: 'R2_ACCOUNT_ID',
+    label: 'Cloudflare R2 Account ID',
+    group: 'tokens',
+    secret: false,
+    description: 'Account ID Cloudflare untuk endpoint R2 (https://<accountId>.r2.cloudflarestorage.com).',
+    read: (c) => c.r2AccountId ?? '',
+    apply: (c, v) => {
+      if (v) c.r2AccountId = v;
+      else delete c.r2AccountId;
+    },
+  },
+  {
+    key: 'R2_BUCKET',
+    label: 'Cloudflare R2 Bucket',
+    group: 'tokens',
+    secret: false,
+    description: 'Opsional. Kosongkan atau isi "*" untuk otomatis memantau SEMUA bucket R2; atau isi nama bucket dipisah koma.',
+    read: (c) => c.r2Bucket ?? '',
+    apply: (c, v) => {
+      if (v) c.r2Bucket = v;
+      else delete c.r2Bucket;
+    },
+  },
+  {
+    key: 'R2_ACCESS_KEY_ID',
+    label: 'Cloudflare R2 Access Key ID',
+    group: 'tokens',
+    secret: true,
+    description: 'S3-compatible Access Key ID untuk membaca metadata objek bucket R2.',
+    read: (c) => c.r2AccessKeyId ?? '',
+    apply: (c, v) => {
+      if (v) c.r2AccessKeyId = v;
+      else delete c.r2AccessKeyId;
+    },
+  },
+  {
+    key: 'R2_SECRET_ACCESS_KEY',
+    label: 'Cloudflare R2 Secret Access Key',
+    group: 'tokens',
+    secret: true,
+    description: 'S3-compatible Secret Access Key untuk autentikasi AWS SigV4 ke bucket R2.',
+    read: (c) => c.r2SecretAccessKey ?? '',
+    apply: (c, v) => {
+      if (v) c.r2SecretAccessKey = v;
+      else delete c.r2SecretAccessKey;
+    },
+  },
+  {
     key: 'TUMBUH_SUPABASE_REF',
     label: 'Supabase Project Ref (Tumbuh)',
     group: 'platform',
     secret: false,
-    description: 'Opsional. Jika kosong, Skydeck otomatis mencari project bernama "tumbuh".',
+    description: 'Opsional. Jika kosong, Control Tower otomatis mencari project bernama "tumbuh".',
     read: (c) => c.tumbuhSupabaseRef ?? '',
     apply: (c, v) => {
       if (v) c.tumbuhSupabaseRef = v;

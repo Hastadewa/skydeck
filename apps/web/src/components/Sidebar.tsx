@@ -13,6 +13,7 @@ import {
 } from '../api/queries.js';
 import { NAV_ITEMS } from '../lib/nav.js';
 import { useUi } from '../lib/ui.js';
+import { ControlTowerLogo } from './ControlTowerLogo.js';
 
 export function Sidebar(): ReactNode {
   const { collapsed, mobileNavOpen, setMobileNavOpen } = useUi();
@@ -85,13 +86,11 @@ export function Sidebar(): ReactNode {
         <div
           className={`flex h-14 items-center gap-2.5 border-b border-line ${collapsed ? 'md:justify-center md:px-0' : ''} px-4`}
         >
-          <span className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">
-            S
-          </span>
+          <ControlTowerLogo size={26} decorative className="shrink-0" />
           <span
-            className={`text-[14px] font-semibold tracking-[-0.01em] ${collapsed ? 'md:hidden' : ''}`}
+            className={`truncate text-[14px] font-semibold tracking-[-0.02em] ${collapsed ? 'md:hidden' : ''}`}
           >
-            Skydeck
+            Control Tower
           </span>
           <button
             type="button"

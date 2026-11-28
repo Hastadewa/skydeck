@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TumbuhUserRow } from '@skydeck/shared';
-import { activityBucket, filterTumbuhUsers, formatDateTime } from './tumbuh.js';
+import {
+  activityBucket,
+  filterTumbuhUsers,
+  formatDateTime,
+  formatRupiah,
+} from './tumbuh.js';
 
 const now = new Date('2026-11-26T12:00:00.000Z');
 
@@ -10,6 +15,7 @@ const sampleUsers: TumbuhUserRow[] = [
     username: 'rina',
     displayName: 'Rina Kusuma',
     tutoringName: 'Bimbel Pelangi',
+    logoPath: 'logos/bimbel-pelangi/logo-1234.webp',
     hasProfile: true,
     studentCount: 2,
     reportCount: 4,
@@ -65,6 +71,16 @@ describe('filterTumbuhUsers', () => {
       'budi',
     ]);
     expect(filterTumbuhUsers(sampleUsers, 'reports', now).map((u) => u.username)).toEqual(['rina']);
+    expect(filterTumbuhUsers(sampleUsers, 'logo', now).map((u) => u.username)).toEqual(['rina']);
+    expect(filterTumbuhUsers(sampleUsers, 'stuck', now).map((u) => u.username)).toEqual(['lama']);
+  });
+});
+
+describe('formatRupiah', () => {
+  it('memformat nominal rupiah dan strip untuk kosong/nol', () => {
+    expect(formatRupiah(150000)).toBe('Rp 150.000');
+    expect(formatRupiah(0)).toBe('—');
+    expect(formatRupiah(null)).toBe('—');
   });
 });
 

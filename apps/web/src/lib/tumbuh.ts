@@ -1,7 +1,7 @@
 import type { TumbuhUserRow } from '@skydeck/shared';
 
 export type ActivityBucket = '24h' | '7d' | '30d' | 'inactive';
-export type TumbuhFilter = 'all' | '24h' | '7d' | 'reports';
+export type TumbuhFilter = 'all' | '24h' | '7d' | 'reports' | 'logo' | 'stuck';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -46,6 +46,23 @@ export function formatDateTime(iso: string | null): string {
   }).format(date);
 }
 
+export function formatShortDay(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
+export function formatRupiah(amount: number | null | undefined): string {
+  if (amount === null || amount === undefined || !Number.isFinite(amount) || amount <= 0) {
+    return '—';
+  }
+  return `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(amount))}`;
+}
+
 export function filterTumbuhUsers(
   users: TumbuhUserRow[],
   filter: TumbuhFilter,
@@ -53,6 +70,8 @@ export function filterTumbuhUsers(
 ): TumbuhUserRow[] {
   if (filter === 'all') return users;
   if (filter === 'reports') return users.filter((user) => user.reportCount > 0);
+  if (filter === 'logo') return users.filter((user) => Boolean(user.logoPath));
+  if (filter === 'stuck') return users.filter((user) => !user.hasProfile || user.studentCount === 0);
   if (filter === '24h') return users.filter((user) => activityBucket(user.lastUsedAt, now) === '24h');
   return users.filter((user) => {
     const bucket = activityBucket(user.lastUsedAt, now);

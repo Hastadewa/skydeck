@@ -1,9 +1,10 @@
-import { createRoute } from '@tanstack/react-router';
-import { EnvPage } from '../sections/EnvPage.js';
+import { createRoute, redirect } from '@tanstack/react-router';
 import { rootRoute } from './root.js';
 
 export const envRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/env',
-  component: EnvPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings' });
+  },
 });

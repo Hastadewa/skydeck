@@ -64,7 +64,7 @@ export function Appbar(): ReactNode {
       </button>
 
       <div className="hidden items-center gap-1.5 text-[12.5px] sm:flex">
-        <span className="text-muted">Skydeck</span>
+        <span className="text-muted">Control Tower</span>
         <span className="text-muted/60">/</span>
         <span className="font-medium">{sectionLabel(pathname)}</span>
       </div>

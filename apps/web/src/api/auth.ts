@@ -32,13 +32,13 @@ export function useSession() {
   return useQuery({ queryKey: ['session'], queryFn: fetchSession });
 }
 
-async function login(username: string, password: string): Promise<LoginResult> {
+async function login(passphrase: string): Promise<LoginResult> {
   try {
     const response = await fetch('/api/auth/login', {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       credentials: 'same-origin',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify({ passphrase }),
     });
 
     return (await response.json()) as LoginResult;
@@ -51,12 +51,24 @@ export function useLogin() {
   const client = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ username, password }: { username: string; password: string }) =>
-      login(username, password),
+    mutationFn: ({ passphrase }: { passphrase: string }) => login(passphrase),
     onSuccess: (result) => {
       if (result.ok) client.setQueryData<SessionInfo>(['session'], { authenticated: true });
     },
   });
+}
+
+function clearBrowserApiCache(): void {
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith('ct.cache.')) keys.push(key);
+    }
+    for (const key of keys) sessionStorage.removeItem(key);
+  } catch {
+    /* abaikan bila storage tidak tersedia */
+  }
 }
 
 export function useLogout() {
@@ -74,6 +86,7 @@ export function useLogout() {
       }
     },
     onSettled: () => {
+      clearBrowserApiCache();
       client.clear();
       client.setQueryData<SessionInfo>(['session'], { authenticated: false });
     },

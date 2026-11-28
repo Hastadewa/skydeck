@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-table';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useUi } from '../lib/ui.js';
+import { RowListShimmer } from './Shimmer.js';
 import { EmptyState, SectionError } from './States.js';
 
 interface DataTableProps<T> {
@@ -50,13 +51,7 @@ export function DataTable<T>({
   if (error) return <SectionError message={error} onRetry={onRetry} />;
 
   if (isLoading && rows.length === 0) {
-    return (
-      <div className="card divide-y divide-line">
-        {[0, 1, 2].map((index) => (
-          <div key={index} className="h-[46px] motion-safe:animate-pulse bg-track/40" />
-        ))}
-      </div>
-    );
+    return <RowListShimmer rows={4} />;
   }
 
   const visible = table.getRowModel().rows.filter((row) => matches(row.original, search));

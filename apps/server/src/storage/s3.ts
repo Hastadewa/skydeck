@@ -101,6 +101,66 @@ export interface ParsedS3ListPage {
   nextContinuationToken: string | null;
 }
 
+export interface S3BucketEntry {
+  name: string;
+  createdAt: string | null;
+}
+
+export function parseListBucketsXml(xml: string): S3BucketEntry[] {
+  const buckets: S3BucketEntry[] = [];
+  const bucketRegex = /<Bucket>([\s\S]*?)<\/Bucket>/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = bucketRegex.exec(xml)) !== null) {
+    const block = match[1] ?? '';
+    const nameMatch = /<Name>([\s\S]*?)<\/Name>/.exec(block);
+    const createdMatch = /<CreationDate>([\s\S]*?)<\/CreationDate>/.exec(block);
+    const name = nameMatch ? decodeXml(nameMatch[1] ?? '').trim() : '';
+    if (!name) continue;
+    buckets.push({
+      name,
+      createdAt: createdMatch ? decodeXml(createdMatch[1] ?? '').trim() : null,
+    });
+  }
+
+  return buckets;
+}
+
+export async function listS3Buckets({
+  endpoint,
+  accessKeyId,
+  secretAccessKey,
+  region = 'auto',
+  fetchFn = fetch,
+  timeoutMs = 10_000,
+}: {
+  endpoint: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+  region?: string;
+  fetchFn?: typeof fetch;
+  timeoutMs?: number;
+}): Promise<S3BucketEntry[]> {
+  const base = endpoint.replace(/\/+$/, '');
+  const url = new URL(`${base}/`);
+  const headers = signS3GetHeaders({ url, accessKeyId, secretAccessKey, region });
+  const response = await fetchFn(url.toString(), {
+    method: 'GET',
+    headers,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (response.status === 401 || response.status === 403) {
+    throw new Error('Kredensial S3/R2 tidak memiliki izin ListBuckets (403)');
+  }
+  if (!response.ok) {
+    throw new Error(`Endpoint S3 ListBuckets menjawab HTTP ${response.status}`);
+  }
+
+  const xml = await response.text();
+  return parseListBucketsXml(xml);
+}
+
 export function parseListObjectsV2Xml(xml: string): ParsedS3ListPage {
   const objects: StorageObjectSample[] = [];
   const contentsRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
@@ -137,6 +197,7 @@ export function summarizeStorageObjects(objects: StorageObjectSample[]): {
   byExtension: StorageBreakdownItem[];
   byPrefix: StorageBreakdownItem[];
   recentObjects: StorageObjectSample[];
+  largestObjects: StorageObjectSample[];
 } {
   let totalBytes = 0;
   let lastUploadAt: string | null = null;
@@ -190,6 +251,10 @@ export function summarizeStorageObjects(objects: StorageObjectSample[]): {
     })
     .slice(0, 10);
 
+  const largestObjects = [...objects]
+    .sort((a, b) => b.sizeBytes - a.sizeBytes)
+    .slice(0, 10);
+
   return {
     objectCount: objects.length,
     totalBytes,
@@ -197,6 +262,7 @@ export function summarizeStorageObjects(objects: StorageObjectSample[]): {
     byExtension,
     byPrefix,
     recentObjects,
+    largestObjects,
   };
 }
 

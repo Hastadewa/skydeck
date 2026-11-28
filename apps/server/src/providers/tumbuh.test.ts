@@ -36,6 +36,8 @@ describe('normalizeTumbuhOverview', () => {
           username: 'rina',
           display_name: 'Rina Kusuma',
           tutoring_name: 'Bimbel Pelangi',
+          logo_path: 'logos/bimbel-pelangi/logo-1234abcd.webp',
+          has_signature: true,
           has_profile: true,
           created_at: '2026-11-19 08:00:00+00',
           last_sign_in_at: '2026-11-20 08:00:00+00',
@@ -44,7 +46,12 @@ describe('normalizeTumbuhOverview', () => {
           last_student_at: '2026-11-21 08:00:00+00',
           last_journal_at: null,
           report_count: 5,
+          paid_report_count: 3,
           student_count: 3,
+          photo_count: 4,
+          journal_count: 2,
+          service_count: 2,
+          teacher_count: 1,
         },
         {
           id: 'u-week',
@@ -69,6 +76,14 @@ describe('normalizeTumbuhOverview', () => {
       totalUsers: 3,
       withProfile: 2,
       withReports: 1,
+      withLogo: 1,
+      withSignature: 1,
+      withStudents: 2,
+      withPricing: 1,
+      totalStudents: 4,
+      totalReports: 5,
+      totalPhotos: 4,
+      totalJournals: 2,
       active24h: 1,
       active7d: 2,
       active30d: 2,
@@ -77,6 +92,10 @@ describe('normalizeTumbuhOverview', () => {
 
     expect(overview.users.map((u) => u.username)).toEqual(['rina', 'budi', 'lama']);
     expect(overview.users[0]?.lastUsedAt).toBe('2026-11-26T11:30:00.000Z');
+    expect(overview.users[0]?.logoPath).toBe('logos/bimbel-pelangi/logo-1234abcd.webp');
+    expect(overview.users[0]?.hasSignature).toBe(true);
+    expect(overview.users[0]?.paidReportCount).toBe(3);
+    expect(overview.users[1]?.logoPath).toBeNull();
   });
 
   it('melempar bad_payload bila bentuk data tidak valid', () => {
@@ -96,8 +115,10 @@ describe('createTumbuhService', () => {
   });
 
   it('mencari project ref bernama tumbuh otomatis bila TUMBUH_SUPABASE_REF tidak diset', async () => {
+    let projectCalls = 0;
     const mockFetch = vi.fn(async (url: string) => {
       if (url.endsWith('/v1/projects')) {
+        projectCalls += 1;
         return [
           { id: 'other', name: 'dailycare' },
           { id: 'tumbuh-ref', name: 'tumbuh' },
@@ -137,6 +158,48 @@ describe('createTumbuhService', () => {
 
     // Panggilan kedua memakai cachedRef sehingga tidak memanggil /v1/projects lagi
     await service.overview();
-    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(projectCalls).toBe(1);
+  });
+
+  it('memuat detail user (layanan, guru, nilai sesi, dan 5 laporan terbaru)', async () => {
+    const uid = '4494788a-23b7-43e7-8ae2-c412196c6f63';
+    const mockFetch = vi.fn(async () => [
+      {
+        active_students: 4,
+        archived_students: 1,
+        total_photos: 8,
+        total_journals: 2,
+        total_session_fee: 450000,
+        services: [{ name: 'Calistung', format: 'indicator' }],
+        teachers: ['Bu Ani'],
+        recent_reports: [
+          {
+            id: 'rep-1',
+            report_date: '2026-11-26',
+            topic: 'Membaca suku kata',
+            service_name: 'Calistung',
+            service_format: 'indicator',
+            attendance: 'hadir',
+            teacher_name: 'Bu Ani',
+            session_fee: 75000,
+            photo_count: 2,
+            created_at: '2026-11-26 10:00:00+00',
+          },
+        ],
+      },
+    ]) as unknown as FetchJson;
+
+    const service = createTumbuhService(
+      { supabaseToken: 'sbp_test', tumbuhSupabaseRef: 'ref123' },
+      { fetchJson: mockFetch },
+    );
+
+    const detail = await service.userDetail!(uid);
+    expect(detail.activeStudents).toBe(4);
+    expect(detail.totalSessionFee).toBe(450000);
+    expect(detail.services).toEqual([{ name: 'Calistung', format: 'indicator' }]);
+    expect(detail.recentReports[0]?.topic).toBe('Membaca suku kata');
+
+    await expect(service.userDetail!('bukan-uuid')).rejects.toMatchObject({ code: 'bad_request' });
   });
 });

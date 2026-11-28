@@ -1,5 +1,11 @@
 import { z } from 'zod';
-import type { TumbuhOverview, TumbuhUserRow } from '@skydeck/shared';
+import type {
+  TumbuhActivityEvent,
+  TumbuhDailyPoint,
+  TumbuhOverview,
+  TumbuhUserDetail,
+  TumbuhUserRow,
+} from '@skydeck/shared';
 import type { Config } from '../env.js';
 import { fetchJson as defaultFetchJson, UpstreamError, type FetchJson } from '../fetcher.js';
 
@@ -17,6 +23,8 @@ const queryRowSchema = z.object({
   username: z.string().nullable().optional(),
   display_name: z.string().nullable().optional(),
   tutoring_name: z.string().nullable().optional(),
+  logo_path: z.string().nullable().optional(),
+  has_signature: z.boolean().nullable().optional(),
   has_profile: z.boolean().nullable().optional(),
   created_at: z.string(),
   last_sign_in_at: z.string().nullable().optional(),
@@ -25,10 +33,82 @@ const queryRowSchema = z.object({
   last_student_at: z.string().nullable().optional(),
   last_journal_at: z.string().nullable().optional(),
   report_count: z.coerce.number().int().nonnegative().default(0),
+  paid_report_count: z.coerce.number().int().nonnegative().optional().default(0),
   student_count: z.coerce.number().int().nonnegative().default(0),
+  photo_count: z.coerce.number().int().nonnegative().optional().default(0),
+  journal_count: z.coerce.number().int().nonnegative().optional().default(0),
+  service_count: z.coerce.number().int().nonnegative().optional().default(0),
+  teacher_count: z.coerce.number().int().nonnegative().optional().default(0),
 });
 
 const queryRowsSchema = z.array(queryRowSchema);
+
+const analyticsSchema = z.array(
+  z.object({
+    daily_trend: z
+      .array(
+        z.object({
+          date: z.string(),
+          new_users: z.coerce.number().int().nonnegative().default(0),
+          reports: z.coerce.number().int().nonnegative().default(0),
+        }),
+      )
+      .nullable()
+      .optional(),
+    recent_events: z
+      .array(
+        z.object({
+          id: z.string(),
+          kind: z.enum(['report', 'student', 'signup']),
+          username: z.string().nullable().optional(),
+          tutoring_name: z.string().nullable().optional(),
+          detail: z.string().nullable().optional(),
+          occurred_at: z.string(),
+        }),
+      )
+      .nullable()
+      .optional(),
+  }),
+);
+
+const userDetailSchema = z.array(
+  z.object({
+    active_students: z.coerce.number().int().nonnegative().default(0),
+    archived_students: z.coerce.number().int().nonnegative().default(0),
+    total_photos: z.coerce.number().int().nonnegative().default(0),
+    total_journals: z.coerce.number().int().nonnegative().default(0),
+    total_session_fee: z.coerce.number().nonnegative().default(0),
+    services: z
+      .array(
+        z.object({
+          name: z.string(),
+          format: z.string().default('indicator'),
+        }),
+      )
+      .nullable()
+      .optional(),
+    teachers: z.array(z.string()).nullable().optional(),
+    recent_reports: z
+      .array(
+        z.object({
+          id: z.string(),
+          report_date: z.string().nullable().optional(),
+          topic: z.string().nullable().optional(),
+          service_name: z.string().nullable().optional(),
+          service_format: z.string().nullable().optional(),
+          attendance: z.string().nullable().optional(),
+          teacher_name: z.string().nullable().optional(),
+          session_fee: z.coerce.number().nullable().optional(),
+          photo_count: z.coerce.number().int().nonnegative().default(0),
+          created_at: z.string(),
+        }),
+      )
+      .nullable()
+      .optional(),
+  }),
+);
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const TUMBUH_USERS_SQL = `
 SELECT
@@ -36,6 +116,8 @@ SELECT
   coalesce(nullif(tp.username, ''), split_part(coalesce(u.email, ''), '@', 1)) AS username,
   coalesce(tp.display_name, '') AS display_name,
   coalesce(tp.tutoring_name, '') AS tutoring_name,
+  coalesce(tp.logo_path, '') AS logo_path,
+  (coalesce(nullif(tp.signature_path, ''), '') <> '') AS has_signature,
   (tp.id IS NOT NULL) AS has_profile,
   u.created_at::text AS created_at,
   u.last_sign_in_at::text AS last_sign_in_at,
@@ -56,9 +138,34 @@ SELECT
   ) AS report_count,
   (
     SELECT count(*)::int
+    FROM public.daily_reports r
+    WHERE r.tutor_id = u.id AND r.session_fee IS NOT NULL AND r.session_fee > 0
+  ) AS paid_report_count,
+  (
+    SELECT count(*)::int
     FROM public.students st
     WHERE st.tutor_id = u.id AND NOT st.archived
   ) AS student_count,
+  (
+    SELECT count(*)::int
+    FROM public.report_photos rp
+    WHERE rp.tutor_id = u.id
+  ) AS photo_count,
+  (
+    SELECT count(*)::int
+    FROM public.teaching_journals tj
+    WHERE tj.tutor_id = u.id
+  ) AS journal_count,
+  (
+    SELECT count(*)::int
+    FROM public.services sv
+    WHERE sv.tutor_id = u.id AND NOT sv.archived
+  ) AS service_count,
+  (
+    SELECT count(*)::int
+    FROM public.teachers tc
+    WHERE tc.tutor_id = u.id AND NOT tc.archived
+  ) AS teacher_count,
   (
     SELECT max(st.created_at)
     FROM public.students st
@@ -73,6 +180,133 @@ FROM auth.users u
 LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
 ORDER BY u.created_at DESC;
 `.trim();
+
+const TUMBUH_ANALYTICS_SQL = `
+WITH days AS (
+  SELECT generate_series(
+    (now() AT TIME ZONE 'Asia/Jakarta')::date - 29,
+    (now() AT TIME ZONE 'Asia/Jakarta')::date,
+    interval '1 day'
+  )::date AS day
+),
+signups AS (
+  SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, count(*)::int AS cnt
+  FROM auth.users
+  WHERE created_at >= now() - interval '32 days'
+  GROUP BY 1
+),
+reps AS (
+  SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, count(*)::int AS cnt
+  FROM public.daily_reports
+  WHERE created_at >= now() - interval '32 days'
+  GROUP BY 1
+)
+SELECT
+  (
+    SELECT coalesce(json_agg(json_build_object(
+      'date', to_char(d.day, 'YYYY-MM-DD'),
+      'new_users', coalesce(s.cnt, 0),
+      'reports', coalesce(r.cnt, 0)
+    ) ORDER BY d.day ASC), '[]'::json)
+    FROM days d
+    LEFT JOIN signups s ON s.day = d.day
+    LEFT JOIN reps r ON r.day = d.day
+  ) AS daily_trend,
+  (
+    SELECT coalesce(json_agg(ev), '[]'::json)
+    FROM (
+      SELECT id, kind, username, tutoring_name, detail, occurred_at::text AS occurred_at
+      FROM (
+        (
+          SELECT
+            'rep:' || r.id::text AS id,
+            'report' AS kind,
+            coalesce(nullif(tp.username, ''), split_part(coalesce(u.email, ''), '@', 1)) AS username,
+            coalesce(tp.tutoring_name, '') AS tutoring_name,
+            coalesce(nullif(trim(r.topic), ''), nullif(trim(r.service_name), ''), 'Sesi belajar') AS detail,
+            r.created_at AS occurred_at
+          FROM public.daily_reports r
+          JOIN auth.users u ON u.id = r.tutor_id
+          LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+          ORDER BY r.created_at DESC
+          LIMIT 10
+        )
+        UNION ALL
+        (
+          SELECT
+            'stu:' || st.id::text AS id,
+            'student' AS kind,
+            coalesce(nullif(tp.username, ''), split_part(coalesce(u.email, ''), '@', 1)) AS username,
+            coalesce(tp.tutoring_name, '') AS tutoring_name,
+            coalesce(nullif(trim(st.full_name), ''), 'Anak didik baru') AS detail,
+            st.created_at AS occurred_at
+          FROM public.students st
+          JOIN auth.users u ON u.id = st.tutor_id
+          LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+          ORDER BY st.created_at DESC
+          LIMIT 6
+        )
+        UNION ALL
+        (
+          SELECT
+            'usr:' || u.id::text AS id,
+            'signup' AS kind,
+            coalesce(nullif(tp.username, ''), split_part(coalesce(u.email, ''), '@', 1)) AS username,
+            coalesce(tp.tutoring_name, '') AS tutoring_name,
+            'Akun baru terdaftar' AS detail,
+            u.created_at AS occurred_at
+          FROM auth.users u
+          LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+          ORDER BY u.created_at DESC
+          LIMIT 6
+        )
+      ) combined
+      ORDER BY occurred_at DESC
+      LIMIT 12
+    ) ev
+  ) AS recent_events;
+`.trim();
+
+function buildUserDetailSql(userId: string): string {
+  return `
+SELECT
+  (SELECT count(*)::int FROM public.students WHERE tutor_id = '${userId}'::uuid AND NOT archived) AS active_students,
+  (SELECT count(*)::int FROM public.students WHERE tutor_id = '${userId}'::uuid AND archived) AS archived_students,
+  (SELECT count(*)::int FROM public.report_photos WHERE tutor_id = '${userId}'::uuid) AS total_photos,
+  (SELECT count(*)::int FROM public.teaching_journals WHERE tutor_id = '${userId}'::uuid) AS total_journals,
+  (SELECT coalesce(sum(session_fee), 0)::bigint FROM public.daily_reports WHERE tutor_id = '${userId}'::uuid AND session_fee IS NOT NULL AND session_fee > 0) AS total_session_fee,
+  (
+    SELECT coalesce(json_agg(json_build_object('name', sv.name, 'format', coalesce(sv.format, 'indicator')) ORDER BY sv.sort_order, sv.name), '[]'::json)
+    FROM public.services sv
+    WHERE sv.tutor_id = '${userId}'::uuid AND NOT sv.archived
+  ) AS services,
+  (
+    SELECT coalesce(json_agg(tc.name ORDER BY tc.name), '[]'::json)
+    FROM public.teachers tc
+    WHERE tc.tutor_id = '${userId}'::uuid AND NOT tc.archived
+  ) AS teachers,
+  (
+    SELECT coalesce(json_agg(rep), '[]'::json)
+    FROM (
+      SELECT
+        r.id::text AS id,
+        coalesce(r.report_date::text, '') AS report_date,
+        coalesce(r.topic, '') AS topic,
+        coalesce(r.service_name, '') AS service_name,
+        coalesce(r.service_format, 'indicator') AS service_format,
+        coalesce(r.attendance, '') AS attendance,
+        coalesce(r.teacher_name, '') AS teacher_name,
+        r.session_fee,
+        (SELECT count(*)::int FROM public.report_photos rp WHERE rp.report_id = r.id) AS photo_count,
+        r.created_at::text AS created_at
+      FROM public.daily_reports r
+      WHERE r.tutor_id = '${userId}'::uuid
+      ORDER BY r.created_at DESC
+      LIMIT 5
+    ) rep
+  ) AS recent_reports;
+`.trim();
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -113,7 +347,11 @@ function latestIso(values: Array<string | null>): string | null {
 
 export function normalizeTumbuhOverview(
   payload: unknown,
-  { projectRef, now = new Date() }: { projectRef: string; now?: Date },
+  {
+    projectRef,
+    now = new Date(),
+    analyticsPayload,
+  }: { projectRef: string; now?: Date; analyticsPayload?: unknown },
 ): TumbuhOverview {
   const parsed = queryRowsSchema.safeParse(payload);
   if (!parsed.success) {
@@ -141,9 +379,16 @@ export function normalizeTumbuhOverview(
       username: row.username?.trim() || row.id.slice(0, 8),
       displayName: row.display_name?.trim() ?? '',
       tutoringName: row.tutoring_name?.trim() ?? '',
+      logoPath: row.logo_path?.trim() || null,
+      hasSignature: Boolean(row.has_signature),
       hasProfile: Boolean(row.has_profile),
       studentCount: row.student_count,
       reportCount: row.report_count,
+      photoCount: row.photo_count,
+      journalCount: row.journal_count,
+      serviceCount: row.service_count,
+      teacherCount: row.teacher_count,
+      paidReportCount: row.paid_report_count,
       createdAt,
       lastSignInAt,
       lastReportAt,
@@ -161,6 +406,14 @@ export function normalizeTumbuhOverview(
   const nowMs = now.getTime();
   let withProfile = 0;
   let withReports = 0;
+  let withLogo = 0;
+  let withSignature = 0;
+  let withStudents = 0;
+  let withPricing = 0;
+  let totalStudents = 0;
+  let totalReports = 0;
+  let totalPhotos = 0;
+  let totalJournals = 0;
   let active24h = 0;
   let active7d = 0;
   let active30d = 0;
@@ -168,12 +421,43 @@ export function normalizeTumbuhOverview(
   for (const user of users) {
     if (user.hasProfile) withProfile += 1;
     if (user.reportCount > 0) withReports += 1;
+    if (user.logoPath) withLogo += 1;
+    if (user.hasSignature) withSignature += 1;
+    if (user.studentCount > 0) withStudents += 1;
+    if ((user.paidReportCount ?? 0) > 0) withPricing += 1;
+    totalStudents += user.studentCount;
+    totalReports += user.reportCount;
+    totalPhotos += user.photoCount ?? 0;
+    totalJournals += user.journalCount ?? 0;
 
     if (user.lastUsedAt) {
       const ageMs = nowMs - Date.parse(user.lastUsedAt);
       if (ageMs <= DAY_MS) active24h += 1;
       if (ageMs <= 7 * DAY_MS) active7d += 1;
       if (ageMs <= 30 * DAY_MS) active30d += 1;
+    }
+  }
+
+  let dailyTrend: TumbuhDailyPoint[] = [];
+  let recentEvents: TumbuhActivityEvent[] = [];
+
+  if (analyticsPayload !== undefined) {
+    const parsedAnalytics = analyticsSchema.safeParse(analyticsPayload);
+    const row = parsedAnalytics.success ? parsedAnalytics.data[0] : undefined;
+    if (row) {
+      dailyTrend = (row.daily_trend ?? []).map((pt) => ({
+        date: pt.date,
+        newUsers: pt.new_users,
+        reports: pt.reports,
+      }));
+      recentEvents = (row.recent_events ?? []).map((ev) => ({
+        id: ev.id,
+        kind: ev.kind,
+        username: ev.username?.trim() || 'user',
+        tutoringName: ev.tutoring_name?.trim() || '',
+        detail: ev.detail?.trim() || '',
+        occurredAt: parsePgTimestamp(ev.occurred_at) ?? ev.occurred_at,
+      }));
     }
   }
 
@@ -185,17 +469,28 @@ export function normalizeTumbuhOverview(
       totalUsers: users.length,
       withProfile,
       withReports,
+      withLogo,
+      withSignature,
+      withStudents,
+      withPricing,
+      totalStudents,
+      totalReports,
+      totalPhotos,
+      totalJournals,
       active24h,
       active7d,
       active30d,
       lastUsedAt: latestIso(users.map((user) => user.lastUsedAt)),
     },
+    dailyTrend,
+    recentEvents,
     users,
   };
 }
 
 export interface TumbuhService {
   overview(): Promise<TumbuhOverview>;
+  userDetail?(userId: string): Promise<TumbuhUserDetail>;
 }
 
 export function createTumbuhService(
@@ -238,19 +533,76 @@ export function createTumbuhService(
 
       const headers = { authorization: `Bearer ${token}` };
       const projectRef = await resolveProjectRef(headers);
+      const queryUrl = `https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`;
 
-      const rows = await fetchJson(
-        `https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`,
-        {
+      const [rows, analytics] = await Promise.all([
+        fetchJson(queryUrl, {
           method: 'POST',
           headers,
           body: { query: TUMBUH_USERS_SQL },
           schema: z.unknown(),
           timeoutMs: 12_000,
-        },
-      );
+        }),
+        fetchJson(queryUrl, {
+          method: 'POST',
+          headers,
+          body: { query: TUMBUH_ANALYTICS_SQL },
+          schema: z.unknown(),
+          timeoutMs: 12_000,
+        }).catch(() => undefined),
+      ]);
 
-      return normalizeTumbuhOverview(rows, { projectRef, now: now() });
+      return normalizeTumbuhOverview(rows, {
+        projectRef,
+        now: now(),
+        analyticsPayload: analytics,
+      });
+    },
+
+    async userDetail(userId: string): Promise<TumbuhUserDetail> {
+      if (!UUID_REGEX.test(userId)) {
+        throw new UpstreamError('bad_request', 'ID user tidak valid');
+      }
+      const token = config.supabaseToken.trim();
+      if (!token) {
+        throw new UpstreamError('unconfigured', 'Token Supabase belum diisi');
+      }
+
+      const headers = { authorization: `Bearer ${token}` };
+      const projectRef = await resolveProjectRef(headers);
+      const queryUrl = `https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query`;
+
+      const raw = await fetchJson(queryUrl, {
+        method: 'POST',
+        headers,
+        body: { query: buildUserDetailSql(userId) },
+        schema: userDetailSchema,
+        timeoutMs: 12_000,
+      });
+
+      const row = raw[0];
+      return {
+        userId,
+        activeStudents: row?.active_students ?? 0,
+        archivedStudents: row?.archived_students ?? 0,
+        totalPhotos: row?.total_photos ?? 0,
+        totalJournals: row?.total_journals ?? 0,
+        totalSessionFee: row?.total_session_fee ?? 0,
+        services: row?.services ?? [],
+        teachers: row?.teachers ?? [],
+        recentReports: (row?.recent_reports ?? []).map((rep) => ({
+          id: rep.id,
+          reportDate: rep.report_date?.trim() ?? '',
+          topic: rep.topic?.trim() ?? '',
+          serviceName: rep.service_name?.trim() ?? '',
+          serviceFormat: rep.service_format?.trim() || 'indicator',
+          attendance: rep.attendance?.trim() ?? '',
+          teacherName: rep.teacher_name?.trim() ?? '',
+          sessionFee: rep.session_fee ?? null,
+          photoCount: rep.photo_count,
+          createdAt: parsePgTimestamp(rep.created_at) ?? rep.created_at,
+        })),
+      };
     },
   };
 }

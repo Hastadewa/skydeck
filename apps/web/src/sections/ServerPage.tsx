@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowUpRight, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useAddMonitor, useDeleteMonitor, useMonitors } from '../api/queries.js';
+import { RowListShimmer } from '../components/Shimmer.js';
 import { EmptyState, SectionError } from '../components/States.js';
 import { timeAgo } from '../lib/format.js';
 import { ServerSection } from './ServerSection.js';
@@ -157,11 +158,7 @@ export function ServerPage(): ReactNode {
         {monitorError ? (
           <SectionError message={monitorError} onRetry={monitorsQuery.refetch} />
         ) : monitorsQuery.isFetching && monitors.length === 0 ? (
-          <div className="card divide-y divide-line">
-            {[0, 1].map((idx) => (
-              <div key={idx} className="h-[52px] motion-safe:animate-pulse bg-track/40" />
-            ))}
-          </div>
+          <RowListShimmer rows={2} />
         ) : monitors.length === 0 ? (
           <EmptyState text="Belum ada URL yang dipantau. Klik 'Tambah URL' untuk memantau uptime website atau API." />
         ) : (
