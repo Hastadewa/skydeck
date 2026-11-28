@@ -2,6 +2,10 @@ import { z } from 'zod';
 import type {
   TumbuhActivityEvent,
   TumbuhDailyPoint,
+  TumbuhFeedbackItem,
+  TumbuhFeedbackMood,
+  TumbuhFeedbackStatus,
+  TumbuhFeedbackSummary,
   TumbuhOverview,
   TumbuhUserDetail,
   TumbuhUserRow,
@@ -26,6 +30,8 @@ const queryRowSchema = z.object({
   logo_path: z.string().nullable().optional(),
   has_signature: z.boolean().nullable().optional(),
   has_profile: z.boolean().nullable().optional(),
+  feedback_status: z.enum(['submitted', 'snoozed', 'dismissed']).nullable().optional(),
+  feedback_mood: z.enum(['', 'great', 'good', 'needs_work']).nullable().optional(),
   created_at: z.string(),
   last_sign_in_at: z.string().nullable().optional(),
   last_session_at: z.string().nullable().optional(),
@@ -59,11 +65,33 @@ const analyticsSchema = z.array(
       .array(
         z.object({
           id: z.string(),
-          kind: z.enum(['report', 'student', 'signup']),
+          kind: z.enum(['report', 'student', 'signup', 'feedback']),
           username: z.string().nullable().optional(),
           tutoring_name: z.string().nullable().optional(),
           detail: z.string().nullable().optional(),
           occurred_at: z.string(),
+        }),
+      )
+      .nullable()
+      .optional(),
+    feedbacks: z
+      .array(
+        z.object({
+          tutor_id: z.string(),
+          message_id: z.string().nullable().optional(),
+          status: z.enum(['submitted', 'snoozed', 'dismissed']),
+          username: z.string().nullable().optional(),
+          display_name: z.string().nullable().optional(),
+          tutoring_name: z.string().nullable().optional(),
+          mood: z.enum(['', 'great', 'good', 'needs_work']).nullable().optional(),
+          region: z.string().nullable().optional(),
+          phone: z.string().nullable().optional(),
+          threads_handle: z.string().nullable().optional(),
+          suggestion: z.string().nullable().optional(),
+          daily_friction: z.string().nullable().optional(),
+          report_count: z.coerce.number().int().nonnegative().default(0),
+          created_at: z.string(),
+          updated_at: z.string(),
         }),
       )
       .nullable()
@@ -124,6 +152,8 @@ SELECT
   coalesce(tp.logo_path, '') AS logo_path,
   (coalesce(nullif(tp.signature_path, ''), '') <> '') AS has_signature,
   (tp.id IS NOT NULL) AS has_profile,
+  uf.status AS feedback_status,
+  coalesce(uf.mood, '') AS feedback_mood,
   u.created_at::text AS created_at,
   u.last_sign_in_at::text AS last_sign_in_at,
   (
@@ -183,6 +213,7 @@ SELECT
   )::text AS last_journal_at
 FROM auth.users u
 LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+LEFT JOIN public.user_feedback uf ON uf.tutor_id = u.id
 ORDER BY u.created_at DESC;
 `.trim();
 
@@ -276,11 +307,63 @@ SELECT
           ORDER BY u.created_at DESC
           LIMIT 10
         )
+        UNION ALL
+        (
+          SELECT
+            'fb:' || uf.tutor_id::text AS id,
+            'feedback' AS kind,
+            coalesce(nullif(uf.username, ''), nullif(tp.username, ''), split_part(coalesce(u.email, ''), '@', 1)) AS username,
+            coalesce(nullif(uf.tutoring_name, ''), tp.tutoring_name, '') AS tutoring_name,
+            coalesce(
+              nullif(trim(uf.suggestion), ''),
+              nullif(trim(uf.daily_friction), ''),
+              CASE uf.mood
+                WHEN 'great' THEN 'Sangat membantu'
+                WHEN 'good' THEN 'Cukup membantu'
+                WHEN 'needs_work' THEN 'Ada kendala'
+                ELSE 'Mengisi feedback'
+              END
+            ) AS detail,
+            uf.updated_at AS occurred_at
+          FROM public.user_feedback uf
+          JOIN auth.users u ON u.id = uf.tutor_id
+          LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+          WHERE uf.status = 'submitted'
+            AND uf.tutor_id NOT IN (SELECT id FROM demo_ids)
+          ORDER BY uf.updated_at DESC
+          LIMIT 10
+        )
       ) combined
       ORDER BY occurred_at DESC
       LIMIT 24
     ) ev
-  ) AS recent_events;
+  ) AS recent_events,
+  (
+    SELECT coalesce(json_agg(fb), '[]'::json)
+    FROM (
+      SELECT
+        uf.tutor_id::text AS tutor_id,
+        coalesce(uf.message_id, '') AS message_id,
+        uf.status,
+        coalesce(nullif(uf.username, ''), nullif(tp.username, ''), split_part(coalesce(u.email, ''), '@', 1)) AS username,
+        coalesce(nullif(uf.display_name, ''), tp.display_name, '') AS display_name,
+        coalesce(nullif(uf.tutoring_name, ''), tp.tutoring_name, '') AS tutoring_name,
+        coalesce(uf.mood, '') AS mood,
+        coalesce(uf.region, '') AS region,
+        coalesce(uf.phone, '') AS phone,
+        coalesce(uf.threads_handle, '') AS threads_handle,
+        coalesce(uf.suggestion, '') AS suggestion,
+        coalesce(uf.daily_friction, '') AS daily_friction,
+        coalesce(uf.report_count, 0)::int AS report_count,
+        uf.created_at::text AS created_at,
+        uf.updated_at::text AS updated_at
+      FROM public.user_feedback uf
+      LEFT JOIN auth.users u ON u.id = uf.tutor_id
+      LEFT JOIN public.tutor_profiles tp ON tp.id = uf.tutor_id
+      ORDER BY uf.updated_at DESC
+      LIMIT 100
+    ) fb
+  ) AS feedbacks;
 `.trim();
 
 function buildUserDetailSql(userId: string): string {
@@ -402,6 +485,8 @@ export function normalizeTumbuhOverview(
       logoPath: row.logo_path?.trim() || null,
       hasSignature: Boolean(row.has_signature),
       hasProfile: Boolean(row.has_profile),
+      feedbackStatus: (row.feedback_status ?? null) as TumbuhFeedbackStatus | null,
+      feedbackMood: (row.feedback_mood ?? null) as TumbuhFeedbackMood | null,
       studentCount: row.student_count,
       reportCount: row.report_count,
       photoCount: row.photo_count,
@@ -433,6 +518,7 @@ export function normalizeTumbuhOverview(
   let withSignature = 0;
   let withStudents = 0;
   let withPricing = 0;
+  let withFeedback = 0;
   let totalStudents = 0;
   let totalReports = 0;
   let totalPhotos = 0;
@@ -457,6 +543,7 @@ export function normalizeTumbuhOverview(
     if (user.hasSignature) withSignature += 1;
     if (user.studentCount > 0) withStudents += 1;
     if ((user.paidReportCount ?? 0) > 0) withPricing += 1;
+    if (user.feedbackStatus === 'submitted') withFeedback += 1;
     totalStudents += user.studentCount;
     totalReports += user.reportCount;
     totalPhotos += user.photoCount ?? 0;
@@ -472,6 +559,7 @@ export function normalizeTumbuhOverview(
 
   let dailyTrend: TumbuhDailyPoint[] = [];
   let recentEvents: TumbuhActivityEvent[] = [];
+  let feedbacks: TumbuhFeedbackItem[] = [];
 
   if (analyticsPayload !== undefined) {
     const parsedAnalytics = analyticsSchema.safeParse(analyticsPayload);
@@ -492,7 +580,55 @@ export function normalizeTumbuhOverview(
           occurredAt: parsePgTimestamp(ev.occurred_at) ?? ev.occurred_at,
         }))
         .filter((ev) => !isDemoTumbuhUser(ev.username));
+      feedbacks = (row.feedbacks ?? []).map((fb) => {
+        const username = fb.username?.trim() || fb.tutor_id.slice(0, 8);
+        return {
+          tutorId: fb.tutor_id,
+          messageId: fb.message_id?.trim() ?? '',
+          status: fb.status,
+          username,
+          displayName: fb.display_name?.trim() ?? '',
+          tutoringName: fb.tutoring_name?.trim() ?? '',
+          isDemo: isDemoTumbuhUser(username),
+          mood: (fb.mood ?? '') as TumbuhFeedbackMood,
+          region: fb.region?.trim() ?? '',
+          phone: fb.phone?.trim() ?? '',
+          threadsHandle: fb.threads_handle?.trim() ?? '',
+          suggestion: fb.suggestion?.trim() ?? '',
+          dailyFriction: fb.daily_friction?.trim() ?? '',
+          reportCount: fb.report_count,
+          createdAt: parsePgTimestamp(fb.created_at) ?? fb.created_at,
+          updatedAt: parsePgTimestamp(fb.updated_at) ?? fb.updated_at,
+        };
+      });
     }
+  }
+
+  const feedbackSummary: TumbuhFeedbackSummary = {
+    totalResponses: 0,
+    submitted: 0,
+    snoozed: 0,
+    dismissed: 0,
+    withContact: 0,
+    moodGreat: 0,
+    moodGood: 0,
+    moodNeedsWork: 0,
+  };
+
+  for (const fb of feedbacks) {
+    if (fb.isDemo) continue;
+    feedbackSummary.totalResponses += 1;
+    if (fb.status === 'submitted') feedbackSummary.submitted += 1;
+    else if (fb.status === 'snoozed') feedbackSummary.snoozed += 1;
+    else if (fb.status === 'dismissed') feedbackSummary.dismissed += 1;
+    if (fb.phone || fb.threadsHandle) feedbackSummary.withContact += 1;
+    if (fb.mood === 'great') feedbackSummary.moodGreat += 1;
+    else if (fb.mood === 'good') feedbackSummary.moodGood += 1;
+    else if (fb.mood === 'needs_work') feedbackSummary.moodNeedsWork += 1;
+  }
+
+  if (withFeedback === 0 && feedbackSummary.submitted > 0) {
+    withFeedback = feedbackSummary.submitted;
   }
 
   return {
@@ -507,6 +643,7 @@ export function normalizeTumbuhOverview(
       withSignature,
       withStudents,
       withPricing,
+      withFeedback,
       totalStudents,
       totalReports,
       totalPhotos,
@@ -520,6 +657,8 @@ export function normalizeTumbuhOverview(
     },
     dailyTrend,
     recentEvents,
+    feedbackSummary,
+    feedbacks,
     users,
   };
 }

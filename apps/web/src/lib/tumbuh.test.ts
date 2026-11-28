@@ -5,6 +5,8 @@ import {
   filterTumbuhUsers,
   formatDateTime,
   formatRupiah,
+  formatThreadsUrl,
+  formatWhatsappUrl,
   groupActivityEvents,
   isDemoUser,
 } from './tumbuh.js';
@@ -145,5 +147,20 @@ describe('groupActivityEvents', () => {
       count: 3,
       detail: 'Alkhan, Hafizah +1 lainnya',
     });
+  });
+});
+
+describe('formatWhatsappUrl & formatThreadsUrl', () => {
+  it('menormalkan nomor WA Indonesia dan handle Threads dengan aman', () => {
+    expect(formatWhatsappUrl('0812-3456-7890')).toBe('https://wa.me/6281234567890');
+    expect(formatWhatsappUrl('+62 813 1111 2222')).toBe('https://wa.me/6281311112222');
+    expect(formatWhatsappUrl('123')).toBeNull();
+    expect(formatWhatsappUrl('')).toBeNull();
+
+    expect(formatThreadsUrl('@bimbel_pelangi')).toBe('https://www.threads.com/@bimbel_pelangi');
+    expect(formatThreadsUrl('https://www.threads.net/@tumbuh.id?hl=id')).toBe(
+      'https://www.threads.com/@tumbuh.id',
+    );
+    expect(formatThreadsUrl('   ')).toBeNull();
   });
 });

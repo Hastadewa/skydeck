@@ -215,6 +215,39 @@ export interface UsageReport {
   providers: ProviderUsage[];
 }
 
+export type TumbuhFeedbackStatus = 'submitted' | 'snoozed' | 'dismissed';
+export type TumbuhFeedbackMood = '' | 'great' | 'good' | 'needs_work';
+
+export interface TumbuhFeedbackItem {
+  tutorId: string;
+  messageId: string;
+  status: TumbuhFeedbackStatus;
+  username: string;
+  displayName: string;
+  tutoringName: string;
+  isDemo?: boolean;
+  mood: TumbuhFeedbackMood;
+  region: string;
+  phone: string;
+  threadsHandle: string;
+  suggestion: string;
+  dailyFriction: string;
+  reportCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TumbuhFeedbackSummary {
+  totalResponses: number;
+  submitted: number;
+  snoozed: number;
+  dismissed: number;
+  withContact: number;
+  moodGreat: number;
+  moodGood: number;
+  moodNeedsWork: number;
+}
+
 export interface TumbuhUserRow {
   id: string;
   username: string;
@@ -224,6 +257,8 @@ export interface TumbuhUserRow {
   logoPath?: string | null;
   hasSignature?: boolean;
   hasProfile: boolean;
+  feedbackStatus?: TumbuhFeedbackStatus | null;
+  feedbackMood?: TumbuhFeedbackMood | null;
   studentCount: number;
   reportCount: number;
   photoCount?: number;
@@ -245,7 +280,7 @@ export interface TumbuhDailyPoint {
 
 export interface TumbuhActivityEvent {
   id: string;
-  kind: 'report' | 'student' | 'signup';
+  kind: 'report' | 'student' | 'signup' | 'feedback';
   username: string;
   tutoringName: string;
   detail: string;
@@ -289,6 +324,7 @@ export interface TumbuhOverview {
     withSignature?: number;
     withStudents?: number;
     withPricing?: number;
+    withFeedback?: number;
     totalStudents?: number;
     totalReports?: number;
     totalPhotos?: number;
@@ -302,6 +338,8 @@ export interface TumbuhOverview {
   };
   dailyTrend?: TumbuhDailyPoint[];
   recentEvents?: TumbuhActivityEvent[];
+  feedbackSummary?: TumbuhFeedbackSummary;
+  feedbacks?: TumbuhFeedbackItem[];
   users: TumbuhUserRow[];
 }
 

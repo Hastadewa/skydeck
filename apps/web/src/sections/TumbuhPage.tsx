@@ -12,6 +12,9 @@ import {
   GraduationCap,
   Image as ImageIcon,
   Layers,
+  MapPin,
+  MessageCircle,
+  MessageSquareHeart,
   PenTool,
   RefreshCw,
   UserPlus,
@@ -20,6 +23,9 @@ import {
 import type {
   TumbuhActivityEvent,
   TumbuhDailyPoint,
+  TumbuhFeedbackItem,
+  TumbuhFeedbackMood,
+  TumbuhFeedbackStatus,
   TumbuhOverview,
   TumbuhUserRow,
 } from '@skydeck/shared';
@@ -42,6 +48,8 @@ import {
   formatDateTime,
   formatRupiah,
   formatShortDay,
+  formatThreadsUrl,
+  formatWhatsappUrl,
   groupActivityEvents,
   isDemoUser,
   type TumbuhFilter,
@@ -153,6 +161,12 @@ function OnboardingFunnel({ overview }: { overview: TumbuhOverview }): ReactNode
       sub: 'invoice / fee',
       tone: 'bg-warn',
     },
+    {
+      label: 'Isi Feedback',
+      count: summary.withFeedback ?? overview.feedbackSummary?.submitted ?? 0,
+      sub: `${overview.feedbackSummary?.withContact ?? 0} kontak WA/Threads`,
+      tone: 'bg-accent',
+    },
   ];
 
   return (
@@ -170,7 +184,7 @@ function OnboardingFunnel({ overview }: { overview: TumbuhOverview }): ReactNode
             ) : null}
           </div>
           <p className="mt-0.5 text-[11.5px] text-muted">
-            Konversi akun real dari daftar hingga mencatat sesi dan tarif invoice.
+            Konversi akun real dari daftar hingga mencatat sesi, tarif invoice, dan feedback.
           </p>
         </div>
         <span className="text-[11.5px] tabular-nums text-muted">
@@ -181,7 +195,7 @@ function OnboardingFunnel({ overview }: { overview: TumbuhOverview }): ReactNode
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
         {steps.map((step) => {
           const pct = summary.totalUsers > 0 ? Math.round((step.count / total) * 100) : 0;
           return (
@@ -403,6 +417,13 @@ function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactN
         icon: <GraduationCap size={11} />,
       };
     }
+    if (kind === 'feedback') {
+      return {
+        label: 'Feedback',
+        className: 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
+        icon: <MessageSquareHeart size={11} />,
+      };
+    }
     return {
       label: 'Daftar',
       className: 'bg-warn/10 text-warn',
@@ -426,6 +447,7 @@ function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactN
               { id: 'all', label: 'Semua' },
               { id: 'report', label: 'Sesi' },
               { id: 'student', label: 'Anak' },
+              { id: 'feedback', label: 'Feedback' },
               { id: 'signup', label: 'Daftar' },
             ] as const
           ).map((tab) => (
@@ -492,6 +514,327 @@ function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactN
   );
 }
 
+function feedbackMoodMeta(mood: TumbuhFeedbackMood): { label: string; className: string } | null {
+  if (mood === 'great') {
+    return { label: 'Sangat membantu', className: 'bg-ok/10 text-ok border border-ok/30' };
+  }
+  if (mood === 'good') {
+    return { label: 'Cukup membantu', className: 'bg-warn/10 text-warn border border-warn/30' };
+  }
+  if (mood === 'needs_work') {
+    return { label: 'Ada kendala', className: 'bg-danger/10 text-danger border border-danger/30' };
+  }
+  return null;
+}
+
+function feedbackStatusMeta(status: TumbuhFeedbackStatus): { label: string; className: string } {
+  if (status === 'submitted') {
+    return { label: 'Submitted', className: 'bg-ok/10 text-ok' };
+  }
+  if (status === 'snoozed') {
+    return { label: 'Nanti dulu', className: 'bg-warn/10 text-warn' };
+  }
+  return { label: 'Ditutup', className: 'bg-track text-muted' };
+}
+
+type FeedbackFilter = 'all' | 'submitted' | 'needs_work' | 'contact' | 'snoozed' | 'dismissed';
+
+function FeedbackFunnelCard({
+  overview,
+  search,
+  showDemo,
+}: {
+  overview: TumbuhOverview;
+  search: string;
+  showDemo: boolean;
+}): ReactNode {
+  const [fbFilter, setFbFilter] = useState<FeedbackFilter>('all');
+  const feedbacks = overview.feedbacks ?? [];
+  const fbSummary = overview.feedbackSummary ?? {
+    totalResponses: 0,
+    submitted: 0,
+    snoozed: 0,
+    dismissed: 0,
+    withContact: 0,
+    moodGreat: 0,
+    moodGood: 0,
+    moodNeedsWork: 0,
+  };
+  const totalRealUsers = Math.max(1, overview.summary.totalUsers);
+
+  const funnelStages = [
+    {
+      label: 'Akun Real',
+      count: overview.summary.totalUsers,
+      sub: 'target pesan intro',
+      tone: 'bg-accent/80',
+    },
+    {
+      label: 'Merespons',
+      count: fbSummary.totalResponses,
+      sub: `${fbSummary.snoozed} nanti · ${fbSummary.dismissed} tutup`,
+      tone: 'bg-accent',
+    },
+    {
+      label: 'Isi Feedback',
+      count: fbSummary.submitted,
+      sub: `${fbSummary.moodGreat} senang · ${fbSummary.moodNeedsWork} kendala`,
+      tone: 'bg-ok',
+    },
+    {
+      label: 'Tinggalkan Kontak',
+      count: fbSummary.withContact,
+      sub: 'siap follow-up WA / Threads',
+      tone: 'bg-warn',
+    },
+  ];
+
+  const visibleFeedbacks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return feedbacks.filter((fb) => {
+      if (!showDemo && (fb.isDemo || fb.username.toLowerCase() === 'rina')) return false;
+      if (fbFilter === 'submitted' && fb.status !== 'submitted') return false;
+      if (fbFilter === 'snoozed' && fb.status !== 'snoozed') return false;
+      if (fbFilter === 'dismissed' && fb.status !== 'dismissed') return false;
+      if (fbFilter === 'needs_work' && fb.mood !== 'needs_work') return false;
+      if (fbFilter === 'contact' && !fb.phone && !fb.threadsHandle) return false;
+      if (!q) return true;
+      return `${fb.username} ${fb.displayName} ${fb.tutoringName} ${fb.region} ${fb.suggestion} ${fb.dailyFriction}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [feedbacks, fbFilter, search, showDemo]);
+
+  const filterTabs: Array<{ id: FeedbackFilter; label: string; count: number }> = [
+    { id: 'all', label: 'Semua', count: fbSummary.totalResponses },
+    { id: 'submitted', label: 'Submitted', count: fbSummary.submitted },
+    { id: 'needs_work', label: 'Ada kendala', count: fbSummary.moodNeedsWork },
+    { id: 'contact', label: 'Punya kontak', count: fbSummary.withContact },
+    { id: 'snoozed', label: 'Nanti dulu', count: fbSummary.snoozed },
+    { id: 'dismissed', label: 'Ditutup', count: fbSummary.dismissed },
+  ];
+
+  return (
+    <section className="card min-w-0 space-y-3.5 overflow-hidden p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <MessageSquareHeart size={14} className="shrink-0 text-accent" />
+            <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+              Feedback & Funnel Lead
+            </h2>
+            <span className="rounded bg-surface2 px-1.5 py-0.5 font-mono text-[10px] text-muted">
+              public.user_feedback
+            </span>
+          </div>
+          <p className="mt-0.5 text-[11.5px] text-muted">
+            Pantau respons pesan perkenalan, sentimen mood, kendala harian, saran fitur, dan kontak
+            follow-up WA / Threads.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
+          <button
+            type="button"
+            onClick={() => setFbFilter('submitted')}
+            className="rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-ok hover:opacity-90"
+          >
+            Sangat membantu: <strong>{fbSummary.moodGreat}</strong>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFbFilter('submitted')}
+            className="rounded-full border border-warn/30 bg-warn/10 px-2 py-0.5 text-warn hover:opacity-90"
+          >
+            Cukup: <strong>{fbSummary.moodGood}</strong>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFbFilter('needs_work')}
+            className="rounded-full border border-danger/30 bg-danger/10 px-2 py-0.5 text-danger hover:opacity-90"
+          >
+            Ada kendala: <strong>{fbSummary.moodNeedsWork}</strong>
+          </button>
+        </div>
+      </div>
+
+      {/* 4-Stage Lead Funnel */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        {funnelStages.map((stage) => {
+          const pct =
+            overview.summary.totalUsers > 0
+              ? Math.round((stage.count / totalRealUsers) * 100)
+              : 0;
+          return (
+            <div
+              key={stage.label}
+              className="rounded-xl border border-line/70 bg-surface2/40 px-3 py-2.5"
+            >
+              <div className="flex items-baseline justify-between gap-1">
+                <span className="text-[11px] font-medium text-muted">{stage.label}</span>
+                <span className="text-[11px] font-medium tabular-nums text-muted">{pct}%</span>
+              </div>
+              <div className="mt-1 text-[20px] font-semibold leading-none tabular-nums text-ink">
+                {stage.count}
+              </div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-track">
+                <div
+                  className={`h-full rounded-full ${stage.tone}`}
+                  style={{ width: `${Math.max(stage.count > 0 ? 4 : 0, pct)}%` }}
+                />
+              </div>
+              <div className="mt-1.5 truncate text-[10.5px] text-muted">{stage.sub}</div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {filterTabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setFbFilter(tab.id)}
+            className={`inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-[11.5px] ${
+              fbFilter === tab.id
+                ? 'border-accent/40 bg-accent-soft font-medium text-accent-ink'
+                : 'border-line bg-surface text-muted hover:text-ink'
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span className="tabular-nums opacity-75">{tab.count}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Feedback Cards */}
+      {visibleFeedbacks.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line bg-surface2/30 px-4 py-6 text-center text-[12px] text-muted">
+          {feedbacks.length === 0
+            ? 'Belum ada respons user_feedback yang masuk. Begitu pengguna merespons pesan perkenalan di Tumbuh, data mood, kendala, saran, dan kontak WA/Threads akan tampil otomatis di sini.'
+            : 'Tidak ada feedback yang cocok dengan filter atau pencarian.'}
+        </div>
+      ) : (
+        <div className="grid gap-2.5 md:grid-cols-2">
+          {visibleFeedbacks.map((fb: TumbuhFeedbackItem) => {
+            const demo = Boolean(fb.isDemo || fb.username.toLowerCase() === 'rina');
+            const stMeta = feedbackStatusMeta(fb.status);
+            const mdMeta = feedbackMoodMeta(fb.mood);
+            const waUrl = formatWhatsappUrl(fb.phone);
+            const threadsUrl = formatThreadsUrl(fb.threadsHandle);
+            const title = fb.tutoringName || fb.displayName || fb.username;
+
+            return (
+              <article
+                key={fb.tutorId}
+                className={`flex min-w-0 flex-col justify-between gap-2.5 rounded-xl border p-3.5 ${
+                  demo
+                    ? 'border-amber-500/45 border-l-4 border-l-amber-500 bg-amber-500/[0.07] dark:bg-amber-400/[0.08]'
+                    : 'border-line bg-surface2/25'
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-[13px] font-semibold text-ink">{title}</span>
+                        <span className="font-mono text-[11px] text-muted">@{fb.username}</span>
+                        {demo ? <DemoBadge /> : null}
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted">
+                        {fb.region ? (
+                          <span className="inline-flex items-center gap-0.5">
+                            <MapPin size={10} />
+                            {fb.region}
+                          </span>
+                        ) : null}
+                        <span className="tabular-nums">{fb.reportCount} laporan saat isi</span>
+                        <span title={formatDateTime(fb.updatedAt)}>· {timeAgo(fb.updatedAt)}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${stMeta.className}`}
+                      >
+                        {stMeta.label}
+                      </span>
+                      {mdMeta ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${mdMeta.className}`}
+                        >
+                          {mdMeta.label}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {fb.dailyFriction ? (
+                    <div className="rounded-lg border border-warn/30 bg-warn/5 px-2.5 py-2 text-[12px]">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-warn">
+                        Kendala Harian
+                      </div>
+                      <p className="mt-0.5 whitespace-pre-wrap break-words text-ink">
+                        {fb.dailyFriction}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {fb.suggestion ? (
+                    <div className="rounded-lg border border-line/70 bg-surface px-2.5 py-2 text-[12px]">
+                      <div className="text-[10px] font-medium uppercase tracking-[0.04em] text-muted">
+                        Saran & Masukan
+                      </div>
+                      <p className="mt-0.5 whitespace-pre-wrap break-words text-ink">
+                        {fb.suggestion}
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {!fb.dailyFriction && !fb.suggestion ? (
+                    <p className="text-[11.5px] italic text-muted">
+                      Tidak menuliskan catatan teks tambahan.
+                    </p>
+                  ) : null}
+                </div>
+
+                {waUrl || threadsUrl ? (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-line/60 pt-2">
+                    {waUrl ? (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-ok/40 bg-ok/10 px-2.5 py-1 text-[11.5px] font-medium text-ok hover:opacity-90"
+                      >
+                        <MessageCircle size={11} />
+                        Chat WA ({fb.phone})
+                        <ArrowUpRight size={11} />
+                      </a>
+                    ) : null}
+                    {threadsUrl ? (
+                      <a
+                        href={threadsUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink hover:border-accent/40 hover:text-accent"
+                      >
+                        Threads @{fb.threadsHandle.replace(/^@+/, '')}
+                        <ArrowUpRight size={11} />
+                      </a>
+                    ) : null}
+                  </div>
+                ) : null}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function SetupBadges({ user }: { user: TumbuhUserRow }): ReactNode {
   const badges = [
     { key: 'logo', label: 'Logo', active: Boolean(user.logoPath), icon: <ImageIcon size={10} /> },
@@ -513,6 +856,12 @@ function SetupBadges({ user }: { user: TumbuhUserRow }): ReactNode {
       label: 'Tarif',
       active: (user.paidReportCount ?? 0) > 0,
       icon: <Banknote size={10} />,
+    },
+    {
+      key: 'fb',
+      label: 'Feedback',
+      active: user.feedbackStatus === 'submitted',
+      icon: <MessageSquareHeart size={10} />,
     },
   ];
 
@@ -818,6 +1167,11 @@ export function TumbuhPage(): ReactNode {
     { id: '7d', label: 'Aktif 7 hari', count: overview?.summary.active7d },
     { id: 'reports', label: 'Punya laporan', count: overview?.summary.withReports },
     { id: 'logo', label: 'Punya logo', count: withLogoCount },
+    {
+      id: 'feedback',
+      label: 'Isi feedback',
+      count: overview?.summary.withFeedback ?? overview?.feedbackSummary?.submitted ?? 0,
+    },
     { id: 'stuck', label: 'Macet onboarding', count: stuckCount },
   ];
 
@@ -902,6 +1256,8 @@ export function TumbuhPage(): ReactNode {
             <DailyTrendCard points={overview.dailyTrend ?? []} />
             <ActivityFeedCard events={overview.recentEvents ?? []} />
           </div>
+
+          <FeedbackFunnelCard overview={overview} search={search} showDemo={showDemo} />
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">

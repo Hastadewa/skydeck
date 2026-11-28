@@ -1,7 +1,7 @@
 import type { TumbuhActivityEvent, TumbuhUserRow } from '@skydeck/shared';
 
 export type ActivityBucket = '24h' | '7d' | '30d' | 'inactive';
-export type TumbuhFilter = 'all' | '24h' | '7d' | 'reports' | 'logo' | 'stuck';
+export type TumbuhFilter = 'all' | '24h' | '7d' | 'reports' | 'logo' | 'feedback' | 'stuck';
 
 export interface GroupedActivityEvent {
   id: string;
@@ -149,6 +149,30 @@ export function formatRupiah(amount: number | null | undefined): string {
   return `Rp ${new Intl.NumberFormat('id-ID').format(Math.round(amount))}`;
 }
 
+export function formatWhatsappUrl(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D+/g, '');
+  if (digits.length < 8) return null;
+  const normalized = digits.startsWith('0')
+    ? `62${digits.slice(1)}`
+    : digits.startsWith('8')
+      ? `62${digits}`
+      : digits;
+  return `https://wa.me/${normalized}`;
+}
+
+export function formatThreadsUrl(handle: string | null | undefined): string | null {
+  if (!handle) return null;
+  const cleaned = handle
+    .trim()
+    .replace(/^https?:\/\/(www\.)?threads\.(net|com)\/@?/i, '')
+    .replace(/^@+/, '')
+    .replace(/[/?#].*$/, '')
+    .trim();
+  if (!cleaned) return null;
+  return `https://www.threads.com/@${encodeURIComponent(cleaned)}`;
+}
+
 export function filterTumbuhUsers(
   users: TumbuhUserRow[],
   filter: TumbuhFilter,
@@ -157,6 +181,7 @@ export function filterTumbuhUsers(
   if (filter === 'all') return users;
   if (filter === 'reports') return users.filter((user) => user.reportCount > 0);
   if (filter === 'logo') return users.filter((user) => Boolean(user.logoPath));
+  if (filter === 'feedback') return users.filter((user) => user.feedbackStatus === 'submitted');
   if (filter === 'stuck') return users.filter((user) => !user.hasProfile || user.studentCount === 0);
   if (filter === '24h') return users.filter((user) => activityBucket(user.lastUsedAt, now) === '24h');
   return users.filter((user) => {

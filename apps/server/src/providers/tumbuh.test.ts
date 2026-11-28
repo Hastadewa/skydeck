@@ -98,6 +98,7 @@ describe('normalizeTumbuhOverview', () => {
       withSignature: 1,
       withStudents: 2,
       withPricing: 1,
+      withFeedback: 0,
       totalStudents: 4,
       totalReports: 5,
       totalPhotos: 4,
@@ -118,6 +119,86 @@ describe('normalizeTumbuhOverview', () => {
     expect(overview.users[1]?.hasSignature).toBe(true);
     expect(overview.users[1]?.paidReportCount).toBe(3);
     expect(overview.users[2]?.logoPath).toBeNull();
+  });
+
+  it('menormalisasi user_feedback, menghitung feedbackSummary real, dan mengecualikan akun demo', () => {
+    const overview = normalizeTumbuhOverview(
+      [
+        {
+          id: 'u-1',
+          username: 'sari',
+          display_name: 'Sari',
+          tutoring_name: 'Bimbel Ceria',
+          has_profile: true,
+          feedback_status: 'submitted',
+          feedback_mood: 'great',
+          created_at: '2026-11-25 08:00:00+00',
+          report_count: 3,
+          student_count: 2,
+        },
+      ],
+      {
+        projectRef: 'ref123',
+        now,
+        analyticsPayload: [
+          {
+            daily_trend: [],
+            recent_events: [],
+            feedbacks: [
+              {
+                tutor_id: 'u-1',
+                message_id: 'creator-intro-v2',
+                status: 'submitted',
+                username: 'sari',
+                display_name: 'Sari',
+                tutoring_name: 'Bimbel Ceria',
+                mood: 'great',
+                region: 'Bandung',
+                phone: '08123456789',
+                threads_handle: '@bimbelceria',
+                suggestion: 'Tambah export PDF bulanan',
+                daily_friction: 'Rekap absen manual',
+                report_count: 3,
+                created_at: '2026-11-26 10:00:00+00',
+                updated_at: '2026-11-26 10:05:00+00',
+              },
+              {
+                tutor_id: 'u-demo',
+                message_id: 'creator-intro-v2',
+                status: 'submitted',
+                username: 'rina',
+                display_name: 'Rina',
+                tutoring_name: 'Bimbel Pelangi',
+                mood: 'needs_work',
+                region: 'Jakarta',
+                phone: '08111111111',
+                threads_handle: '',
+                suggestion: 'Demo feedback',
+                daily_friction: '',
+                report_count: 25,
+                created_at: '2026-11-26 11:00:00+00',
+                updated_at: '2026-11-26 11:00:00+00',
+              },
+            ],
+          },
+        ],
+      },
+    );
+
+    expect(overview.summary.withFeedback).toBe(1);
+    expect(overview.feedbackSummary).toEqual({
+      totalResponses: 1,
+      submitted: 1,
+      snoozed: 0,
+      dismissed: 0,
+      withContact: 1,
+      moodGreat: 1,
+      moodGood: 0,
+      moodNeedsWork: 0,
+    });
+    expect(overview.feedbacks).toHaveLength(2);
+    expect(overview.feedbacks?.[0]?.isDemo).toBe(false);
+    expect(overview.feedbacks?.[1]?.isDemo).toBe(true);
   });
 
   it('melempar bad_payload bila bentuk data tidak valid', () => {

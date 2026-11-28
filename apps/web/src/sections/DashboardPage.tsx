@@ -11,6 +11,7 @@ import {
   GraduationCap,
   HardDrive,
   Layers,
+  MessageSquareHeart,
   Server,
   Triangle,
   UserPlus,
@@ -161,6 +162,13 @@ function eventMeta(kind: TumbuhActivityEvent['kind']) {
       label: 'Anak',
       className: 'bg-ok/10 text-ok',
       icon: <GraduationCap size={10} />,
+    };
+  }
+  if (kind === 'feedback') {
+    return {
+      label: 'Feedback',
+      className: 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
+      icon: <MessageSquareHeart size={10} />,
     };
   }
   return {
