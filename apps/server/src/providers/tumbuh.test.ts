@@ -13,7 +13,7 @@ describe('parsePgTimestamp', () => {
 describe('normalizeTumbuhOverview', () => {
   const now = new Date('2026-11-26T12:00:00.000Z');
 
-  it('menghitung user aktif 24j/7h/30h, lastUsedAt terbesar, dan mengurutkan terbaru di atas', () => {
+  it('menghitung user aktif 24j/7h/30h, mengecualikan akun demo (rina) dari akumulasi, dan mengurutkan terbaru di atas', () => {
     const overview = normalizeTumbuhOverview(
       [
         {
@@ -33,10 +33,10 @@ describe('normalizeTumbuhOverview', () => {
         },
         {
           id: 'u-active',
-          username: 'rina',
-          display_name: 'Rina Kusuma',
-          tutoring_name: 'Bimbel Pelangi',
-          logo_path: 'logos/bimbel-pelangi/logo-1234abcd.webp',
+          username: 'sari',
+          display_name: 'Sari Dewi',
+          tutoring_name: 'Bimbel Ceria',
+          logo_path: 'logos/bimbel-ceria/logo-1234abcd.webp',
           has_signature: true,
           has_profile: true,
           created_at: '2026-11-19 08:00:00+00',
@@ -52,6 +52,24 @@ describe('normalizeTumbuhOverview', () => {
           journal_count: 2,
           service_count: 2,
           teacher_count: 1,
+        },
+        {
+          id: 'u-demo',
+          username: 'rina',
+          display_name: 'Rina Kusuma',
+          tutoring_name: 'Bimbel Pelangi',
+          has_profile: true,
+          created_at: '2026-11-19 08:00:00+00',
+          last_sign_in_at: '2026-11-26 11:45:00+00',
+          last_session_at: null,
+          last_report_at: '2026-11-26 11:40:00+00',
+          last_student_at: null,
+          last_journal_at: null,
+          report_count: 25,
+          paid_report_count: 7,
+          student_count: 6,
+          photo_count: 4,
+          journal_count: 17,
         },
         {
           id: 'u-week',
@@ -84,18 +102,22 @@ describe('normalizeTumbuhOverview', () => {
       totalReports: 5,
       totalPhotos: 4,
       totalJournals: 2,
+      demoUsers: 1,
+      demoReports: 25,
       active24h: 1,
       active7d: 2,
       active30d: 2,
       lastUsedAt: '2026-11-26T11:30:00.000Z',
     });
 
-    expect(overview.users.map((u) => u.username)).toEqual(['rina', 'budi', 'lama']);
-    expect(overview.users[0]?.lastUsedAt).toBe('2026-11-26T11:30:00.000Z');
-    expect(overview.users[0]?.logoPath).toBe('logos/bimbel-pelangi/logo-1234abcd.webp');
-    expect(overview.users[0]?.hasSignature).toBe(true);
-    expect(overview.users[0]?.paidReportCount).toBe(3);
-    expect(overview.users[1]?.logoPath).toBeNull();
+    expect(overview.users.map((u) => u.username)).toEqual(['rina', 'sari', 'budi', 'lama']);
+    expect(overview.users[0]?.isDemo).toBe(true);
+    expect(overview.users[1]?.isDemo).toBe(false);
+    expect(overview.users[1]?.lastUsedAt).toBe('2026-11-26T11:30:00.000Z');
+    expect(overview.users[1]?.logoPath).toBe('logos/bimbel-ceria/logo-1234abcd.webp');
+    expect(overview.users[1]?.hasSignature).toBe(true);
+    expect(overview.users[1]?.paidReportCount).toBe(3);
+    expect(overview.users[2]?.logoPath).toBeNull();
   });
 
   it('melempar bad_payload bila bentuk data tidak valid', () => {

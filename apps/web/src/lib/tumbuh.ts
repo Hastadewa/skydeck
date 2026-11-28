@@ -1,9 +1,95 @@
-import type { TumbuhUserRow } from '@skydeck/shared';
+import type { TumbuhActivityEvent, TumbuhUserRow } from '@skydeck/shared';
 
 export type ActivityBucket = '24h' | '7d' | '30d' | 'inactive';
 export type TumbuhFilter = 'all' | '24h' | '7d' | 'reports' | 'logo' | 'stuck';
 
+export interface GroupedActivityEvent {
+  id: string;
+  kind: TumbuhActivityEvent['kind'];
+  username: string;
+  tutoringName: string;
+  detail: string;
+  count: number;
+  occurredAt: string;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
+const BURST_WINDOW_MS = 30 * 60 * 1000;
+
+export function isDemoUser(user: Pick<TumbuhUserRow, 'username' | 'isDemo'>): boolean {
+  return Boolean(user.isDemo || user.username.trim().toLowerCase() === 'rina');
+}
+
+export function groupActivityEvents(
+  events: TumbuhActivityEvent[],
+  windowMs: number = BURST_WINDOW_MS,
+): GroupedActivityEvent[] {
+  const groups: Array<{
+    id: string;
+    kind: TumbuhActivityEvent['kind'];
+    username: string;
+    tutoringName: string;
+    details: string[];
+    count: number;
+    occurredAt: string;
+    lastMs: number;
+  }> = [];
+
+  for (const ev of events) {
+    const ms = Date.parse(ev.occurredAt);
+    const prev = groups.at(-1);
+    const sameBurst =
+      prev !== undefined &&
+      prev.kind === ev.kind &&
+      prev.username.toLowerCase() === ev.username.toLowerCase() &&
+      Number.isFinite(ms) &&
+      Number.isFinite(prev.lastMs) &&
+      Math.abs(prev.lastMs - ms) <= windowMs;
+
+    if (sameBurst) {
+      prev.count += 1;
+      prev.lastMs = ms;
+      if (ev.detail && !prev.details.includes(ev.detail)) {
+        prev.details.push(ev.detail);
+      }
+      continue;
+    }
+
+    groups.push({
+      id: ev.id,
+      kind: ev.kind,
+      username: ev.username,
+      tutoringName: ev.tutoringName,
+      details: ev.detail ? [ev.detail] : [],
+      count: 1,
+      occurredAt: ev.occurredAt,
+      lastMs: ms,
+    });
+  }
+
+  return groups.map((g) => {
+    let detail = g.details[0] ?? '';
+    if (g.count > 1) {
+      const shown = g.details.slice(0, 2);
+      const remaining = g.count - shown.length;
+      detail =
+        shown.length > 0
+          ? remaining > 0
+            ? `${shown.join(', ')} +${remaining} lainnya`
+            : shown.join(', ')
+          : `${g.count} aktivitas`;
+    }
+    return {
+      id: g.id,
+      kind: g.kind,
+      username: g.username,
+      tutoringName: g.tutoringName,
+      detail,
+      count: g.count,
+      occurredAt: g.occurredAt,
+    };
+  });
+}
 
 export function activityBucket(
   lastUsedAt: string | null,

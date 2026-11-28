@@ -5,6 +5,8 @@ import {
   filterTumbuhUsers,
   formatDateTime,
   formatRupiah,
+  groupActivityEvents,
+  isDemoUser,
 } from './tumbuh.js';
 
 const now = new Date('2026-11-26T12:00:00.000Z');
@@ -88,5 +90,60 @@ describe('formatDateTime', () => {
   it('mengembalikan tanda strip untuk nilai kosong atau tidak valid', () => {
     expect(formatDateTime(null)).toBe('—');
     expect(formatDateTime('tidak-valid')).toBe('—');
+  });
+});
+
+describe('isDemoUser', () => {
+  it('mengenali akun demo dari flag isDemo atau username rina', () => {
+    expect(isDemoUser({ username: 'rina' })).toBe(true);
+    expect(isDemoUser({ username: 'sari', isDemo: true })).toBe(true);
+    expect(isDemoUser({ username: 'sari', isDemo: false })).toBe(false);
+  });
+});
+
+describe('groupActivityEvents', () => {
+  it('menggabungkan burst event berurutan dengan kind & user sama dalam 30 menit', () => {
+    const grouped = groupActivityEvents([
+      {
+        id: 'rep:1',
+        kind: 'report',
+        username: 'bimbel_a',
+        tutoringName: 'Bimbel A',
+        detail: 'Membaca',
+        occurredAt: '2026-11-28T08:05:00.000Z',
+      },
+      {
+        id: 'stu:1',
+        kind: 'student',
+        username: 'miss_ann',
+        tutoringName: 'SEAN',
+        detail: 'Alkhan',
+        occurredAt: '2026-11-28T08:00:00.000Z',
+      },
+      {
+        id: 'stu:2',
+        kind: 'student',
+        username: 'miss_ann',
+        tutoringName: 'SEAN',
+        detail: 'Hafizah',
+        occurredAt: '2026-11-28T07:58:00.000Z',
+      },
+      {
+        id: 'stu:3',
+        kind: 'student',
+        username: 'miss_ann',
+        tutoringName: 'SEAN',
+        detail: 'Sakhi',
+        occurredAt: '2026-11-28T07:56:00.000Z',
+      },
+    ]);
+
+    expect(grouped).toHaveLength(2);
+    expect(grouped[0]).toMatchObject({ id: 'rep:1', count: 1, detail: 'Membaca' });
+    expect(grouped[1]).toMatchObject({
+      id: 'stu:1',
+      count: 3,
+      detail: 'Alkhan, Hafizah +1 lainnya',
+    });
   });
 });

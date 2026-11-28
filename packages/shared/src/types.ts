@@ -220,6 +220,7 @@ export interface TumbuhUserRow {
   username: string;
   displayName: string;
   tutoringName: string;
+  isDemo?: boolean;
   logoPath?: string | null;
   hasSignature?: boolean;
   hasProfile: boolean;
@@ -292,6 +293,8 @@ export interface TumbuhOverview {
     totalReports?: number;
     totalPhotos?: number;
     totalJournals?: number;
+    demoUsers?: number;
+    demoReports?: number;
     active24h: number;
     active7d: number;
     active30d: number;

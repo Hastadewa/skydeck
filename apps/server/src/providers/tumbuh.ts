@@ -109,6 +109,11 @@ const userDetailSchema = z.array(
 );
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DEMO_USERNAMES = new Set(['rina']);
+
+export function isDemoTumbuhUser(username: string): boolean {
+  return DEMO_USERNAMES.has(username.trim().toLowerCase());
+}
 
 const TUMBUH_USERS_SQL = `
 SELECT
@@ -182,7 +187,13 @@ ORDER BY u.created_at DESC;
 `.trim();
 
 const TUMBUH_ANALYTICS_SQL = `
-WITH days AS (
+WITH demo_ids AS (
+  SELECT u.id
+  FROM auth.users u
+  LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+  WHERE lower(coalesce(nullif(tp.username, ''), split_part(coalesce(u.email, ''), '@', 1))) IN ('rina')
+),
+days AS (
   SELECT generate_series(
     (now() AT TIME ZONE 'Asia/Jakarta')::date - 29,
     (now() AT TIME ZONE 'Asia/Jakarta')::date,
@@ -190,15 +201,17 @@ WITH days AS (
   )::date AS day
 ),
 signups AS (
-  SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, count(*)::int AS cnt
-  FROM auth.users
-  WHERE created_at >= now() - interval '32 days'
+  SELECT (u.created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, count(*)::int AS cnt
+  FROM auth.users u
+  WHERE u.created_at >= now() - interval '32 days'
+    AND u.id NOT IN (SELECT id FROM demo_ids)
   GROUP BY 1
 ),
 reps AS (
-  SELECT (created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, count(*)::int AS cnt
-  FROM public.daily_reports
-  WHERE created_at >= now() - interval '32 days'
+  SELECT (r.created_at AT TIME ZONE 'Asia/Jakarta')::date AS day, count(*)::int AS cnt
+  FROM public.daily_reports r
+  WHERE r.created_at >= now() - interval '32 days'
+    AND r.tutor_id NOT IN (SELECT id FROM demo_ids)
   GROUP BY 1
 )
 SELECT
@@ -228,8 +241,9 @@ SELECT
           FROM public.daily_reports r
           JOIN auth.users u ON u.id = r.tutor_id
           LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+          WHERE r.tutor_id NOT IN (SELECT id FROM demo_ids)
           ORDER BY r.created_at DESC
-          LIMIT 10
+          LIMIT 15
         )
         UNION ALL
         (
@@ -243,8 +257,9 @@ SELECT
           FROM public.students st
           JOIN auth.users u ON u.id = st.tutor_id
           LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+          WHERE st.tutor_id NOT IN (SELECT id FROM demo_ids)
           ORDER BY st.created_at DESC
-          LIMIT 6
+          LIMIT 12
         )
         UNION ALL
         (
@@ -257,12 +272,13 @@ SELECT
             u.created_at AS occurred_at
           FROM auth.users u
           LEFT JOIN public.tutor_profiles tp ON tp.id = u.id
+          WHERE u.id NOT IN (SELECT id FROM demo_ids)
           ORDER BY u.created_at DESC
-          LIMIT 6
+          LIMIT 10
         )
       ) combined
       ORDER BY occurred_at DESC
-      LIMIT 12
+      LIMIT 24
     ) ev
   ) AS recent_events;
 `.trim();
@@ -374,11 +390,15 @@ export function normalizeTumbuhOverview(
       lastJournalAt,
     ]);
 
+    const username = row.username?.trim() || row.id.slice(0, 8);
+    const isDemo = isDemoTumbuhUser(username);
+
     return {
       id: row.id,
-      username: row.username?.trim() || row.id.slice(0, 8),
+      username,
       displayName: row.display_name?.trim() ?? '',
       tutoringName: row.tutoring_name?.trim() ?? '',
+      isDemo,
       logoPath: row.logo_path?.trim() || null,
       hasSignature: Boolean(row.has_signature),
       hasProfile: Boolean(row.has_profile),
@@ -404,6 +424,9 @@ export function normalizeTumbuhOverview(
   });
 
   const nowMs = now.getTime();
+  let realUsersCount = 0;
+  let demoUsers = 0;
+  let demoReports = 0;
   let withProfile = 0;
   let withReports = 0;
   let withLogo = 0;
@@ -417,8 +440,17 @@ export function normalizeTumbuhOverview(
   let active24h = 0;
   let active7d = 0;
   let active30d = 0;
+  const realLastUsed: Array<string | null> = [];
 
   for (const user of users) {
+    if (user.isDemo) {
+      demoUsers += 1;
+      demoReports += user.reportCount;
+      continue;
+    }
+
+    realUsersCount += 1;
+    realLastUsed.push(user.lastUsedAt);
     if (user.hasProfile) withProfile += 1;
     if (user.reportCount > 0) withReports += 1;
     if (user.logoPath) withLogo += 1;
@@ -450,14 +482,16 @@ export function normalizeTumbuhOverview(
         newUsers: pt.new_users,
         reports: pt.reports,
       }));
-      recentEvents = (row.recent_events ?? []).map((ev) => ({
-        id: ev.id,
-        kind: ev.kind,
-        username: ev.username?.trim() || 'user',
-        tutoringName: ev.tutoring_name?.trim() || '',
-        detail: ev.detail?.trim() || '',
-        occurredAt: parsePgTimestamp(ev.occurred_at) ?? ev.occurred_at,
-      }));
+      recentEvents = (row.recent_events ?? [])
+        .map((ev) => ({
+          id: ev.id,
+          kind: ev.kind,
+          username: ev.username?.trim() || 'user',
+          tutoringName: ev.tutoring_name?.trim() || '',
+          detail: ev.detail?.trim() || '',
+          occurredAt: parsePgTimestamp(ev.occurred_at) ?? ev.occurred_at,
+        }))
+        .filter((ev) => !isDemoTumbuhUser(ev.username));
     }
   }
 
@@ -466,7 +500,7 @@ export function normalizeTumbuhOverview(
     dashboardUrl: `https://supabase.com/dashboard/project/${encodeURIComponent(projectRef)}`,
     appUrl: 'https://tumbuh.hastadewa.my.id',
     summary: {
-      totalUsers: users.length,
+      totalUsers: realUsersCount,
       withProfile,
       withReports,
       withLogo,
@@ -477,10 +511,12 @@ export function normalizeTumbuhOverview(
       totalReports,
       totalPhotos,
       totalJournals,
+      demoUsers,
+      demoReports,
       active24h,
       active7d,
       active30d,
-      lastUsedAt: latestIso(users.map((user) => user.lastUsedAt)),
+      lastUsedAt: latestIso(realLastUsed),
     },
     dailyTrend,
     recentEvents,

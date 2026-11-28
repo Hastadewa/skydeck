@@ -44,6 +44,7 @@ import {
   type Tone,
 } from '../lib/format.js';
 import { buildPlatformList } from '../lib/platforms.js';
+import { groupActivityEvents } from '../lib/tumbuh.js';
 import { formatMetricValue, highestUsage } from '../lib/usage.js';
 import { useUi } from '../lib/ui.js';
 
@@ -381,7 +382,7 @@ export function DashboardPage(): ReactNode {
           {/* Row 3: Platforms Overview + Tumbuh Pulse */}
           <div className="grid gap-3 lg:grid-cols-12">
             {/* Left: All Platforms Status */}
-            <section className="card flex flex-col overflow-hidden lg:col-span-7">
+            <section className="card flex min-w-0 flex-col overflow-hidden lg:col-span-7">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <Layers size={13} className="text-muted" />
@@ -494,7 +495,7 @@ export function DashboardPage(): ReactNode {
             </section>
 
             {/* Right: Tumbuh Pulse */}
-            <section className="card flex flex-col overflow-hidden lg:col-span-5">
+            <section className="card flex min-w-0 flex-col overflow-hidden lg:col-span-5">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
                 <div className="flex items-center gap-2">
                   <TumbuhLogo size={18} decorative className="shrink-0" />
@@ -558,36 +559,39 @@ export function DashboardPage(): ReactNode {
                       <p className="py-3 text-[12px] text-muted">Belum ada aktivitas terbaru.</p>
                     ) : (
                       <div className="divide-y divide-line/60">
-                        {(tumbuhData.recentEvents ?? []).slice(0, 5).map((ev) => {
-                          const meta = eventMeta(ev.kind);
-                          const actor = ev.tutoringName || ev.username;
-                          return (
-                            <div
-                              key={ev.id}
-                              className="flex items-start justify-between gap-2 py-2 first:pt-1 last:pb-0"
-                            >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <span
-                                    className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-medium ${meta.className}`}
-                                  >
-                                    {meta.icon}
-                                    {meta.label}
-                                  </span>
-                                  <span className="truncate text-[12px] font-medium text-ink">
-                                    {actor}
-                                  </span>
+                        {groupActivityEvents(tumbuhData.recentEvents ?? [])
+                          .slice(0, 5)
+                          .map((ev) => {
+                            const meta = eventMeta(ev.kind);
+                            const actor = ev.tutoringName || ev.username;
+                            return (
+                              <div
+                                key={ev.id}
+                                className="flex min-w-0 items-start justify-between gap-2 py-2 first:pt-1 last:pb-0"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <span
+                                      className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9.5px] font-medium ${meta.className}`}
+                                    >
+                                      {meta.icon}
+                                      {meta.label}
+                                      {ev.count > 1 ? ` ×${ev.count}` : ''}
+                                    </span>
+                                    <span className="min-w-0 truncate text-[12px] font-medium text-ink">
+                                      {actor}
+                                    </span>
+                                  </div>
+                                  <div className="mt-0.5 truncate text-[11px] text-muted">
+                                    {ev.detail}
+                                  </div>
                                 </div>
-                                <div className="mt-0.5 truncate text-[11px] text-muted">
-                                  {ev.detail}
-                                </div>
+                                <span className="shrink-0 whitespace-nowrap text-[10.5px] tabular-nums text-muted">
+                                  {timeAgo(ev.occurredAt)}
+                                </span>
                               </div>
-                              <span className="shrink-0 text-[10.5px] tabular-nums text-muted">
-                                {timeAgo(ev.occurredAt)}
-                              </span>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
                       </div>
                     )}
                   </div>
@@ -599,7 +603,7 @@ export function DashboardPage(): ReactNode {
           {/* Row 4: 3 Compact Infrastructure Cards */}
           <div className="grid gap-3 md:grid-cols-3">
             {/* Card 1: Object Storage */}
-            <section className="card flex flex-col overflow-hidden">
+            <section className="card flex min-w-0 flex-col overflow-hidden">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
                 <span className="inline-flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
                   <HardDrive size={12} />
@@ -664,7 +668,7 @@ export function DashboardPage(): ReactNode {
             </section>
 
             {/* Card 2: Compact Server & Uptime */}
-            <section className="card flex flex-col overflow-hidden">
+            <section className="card flex min-w-0 flex-col overflow-hidden">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
                 <span className="inline-flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
                   <Server size={12} />
@@ -748,7 +752,7 @@ export function DashboardPage(): ReactNode {
             </section>
 
             {/* Card 3: Domain & Top Quotas */}
-            <section className="card flex flex-col overflow-hidden">
+            <section className="card flex min-w-0 flex-col overflow-hidden">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
                 <span className="inline-flex items-center gap-1.5 text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
                   <Globe size={12} />

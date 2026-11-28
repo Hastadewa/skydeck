@@ -8,6 +8,7 @@ import {
   Camera,
   ChevronDown,
   FileText,
+  FlaskConical,
   GraduationCap,
   Image as ImageIcon,
   Layers,
@@ -41,6 +42,8 @@ import {
   formatDateTime,
   formatRupiah,
   formatShortDay,
+  groupActivityEvents,
+  isDemoUser,
   type TumbuhFilter,
 } from '../lib/tumbuh.js';
 import { useUi } from '../lib/ui.js';
@@ -97,16 +100,27 @@ function BimbelLogo({
   );
 }
 
+function DemoBadge(): ReactNode {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-500/45 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-amber-700 dark:text-amber-300">
+      <FlaskConical size={10} />
+      Akun Demo
+    </span>
+  );
+}
+
 function OnboardingFunnel({ overview }: { overview: TumbuhOverview }): ReactNode {
   const { summary, users } = overview;
+  const realUsers = users.filter((u) => !isDemoUser(u));
+  const demoCount = summary.demoUsers ?? users.length - realUsers.length;
   const total = Math.max(1, summary.totalUsers);
-  const withBrandAsset = users.filter((u) => Boolean(u.logoPath || u.hasSignature)).length;
+  const withBrandAsset = realUsers.filter((u) => Boolean(u.logoPath || u.hasSignature)).length;
 
   const steps = [
     {
       label: 'Daftar',
       count: summary.totalUsers,
-      sub: 'total akun',
+      sub: 'akun real',
       tone: 'bg-accent',
     },
     {
@@ -123,33 +137,40 @@ function OnboardingFunnel({ overview }: { overview: TumbuhOverview }): ReactNode
     },
     {
       label: 'Tambah Anak',
-      count: summary.withStudents ?? users.filter((u) => u.studentCount > 0).length,
+      count: summary.withStudents ?? realUsers.filter((u) => u.studentCount > 0).length,
       sub: `${summary.totalStudents ?? 0} anak aktif`,
       tone: 'bg-ok/85',
     },
     {
       label: 'Catat Sesi',
       count: summary.withReports,
-      sub: `${summary.totalReports ?? 0} laporan`,
+      sub: `${summary.totalReports ?? 0} laporan real`,
       tone: 'bg-ok',
     },
     {
       label: 'Pakai Tarif',
-      count: summary.withPricing ?? users.filter((u) => (u.paidReportCount ?? 0) > 0).length,
+      count: summary.withPricing ?? realUsers.filter((u) => (u.paidReportCount ?? 0) > 0).length,
       sub: 'invoice / fee',
       tone: 'bg-warn',
     },
   ];
 
   return (
-    <section className="card p-4">
+    <section className="card min-w-0 overflow-hidden p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
-            Funnel Onboarding & Adopsi Fitur
-          </h2>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
+              Funnel Onboarding & Adopsi Fitur
+            </h2>
+            {demoCount > 0 ? (
+              <span className="rounded-full bg-surface2 px-2 py-0.5 text-[10.5px] text-muted">
+                Hanya data real (excl. {demoCount} demo)
+              </span>
+            ) : null}
+          </div>
           <p className="mt-0.5 text-[11.5px] text-muted">
-            Konversi akun dari daftar hingga mencatat sesi dan tarif invoice.
+            Konversi akun real dari daftar hingga mencatat sesi dan tarif invoice.
           </p>
         </div>
         <span className="text-[11.5px] tabular-nums text-muted">
@@ -191,7 +212,8 @@ function OnboardingFunnel({ overview }: { overview: TumbuhOverview }): ReactNode
 }
 
 function DailyTrendCard({ points }: { points: TumbuhDailyPoint[] }): ReactNode {
-  const [range, setRange] = useState<14 | 30>(14);
+  const [range, setRange] = useState<7 | 14 | 30>(14);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const sliced = useMemo(() => points.slice(-range), [points, range]);
 
   const totals = useMemo(() => {
@@ -206,33 +228,47 @@ function DailyTrendCard({ points }: { points: TumbuhDailyPoint[] }): ReactNode {
     return { reports, newUsers, maxVal };
   }, [sliced]);
 
+  const activePoint = useMemo(() => {
+    if (sliced.length === 0) return null;
+    if (selectedDate) {
+      const found = sliced.find((p) => p.date === selectedDate);
+      if (found) return found;
+    }
+    for (let i = sliced.length - 1; i >= 0; i -= 1) {
+      const pt = sliced[i]!;
+      if (pt.reports > 0 || pt.newUsers > 0) return pt;
+    }
+    return sliced.at(-1) ?? null;
+  }, [sliced, selectedDate]);
+
   const firstDate = sliced[0]?.date;
   const midDate = sliced[Math.floor(sliced.length / 2)]?.date;
   const lastDate = sliced[sliced.length - 1]?.date;
+  const midScale = totals.maxVal > 1 ? Math.round(totals.maxVal / 2) : null;
 
   return (
-    <section className="card flex flex-col justify-between p-4 lg:col-span-7">
+    <section className="card flex min-w-0 flex-col justify-between overflow-hidden p-4 lg:col-span-7">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
-            Tren Harian (WIB)
+            Tren Harian Real (WIB)
           </h2>
-          <div className="mt-1 flex flex-wrap items-center gap-3 text-[12px] text-muted">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-sm bg-accent" />
+              <span className="h-2 w-2 shrink-0 rounded-sm bg-accent" />
               Sesi / Laporan:{' '}
               <strong className="font-semibold tabular-nums text-ink">{totals.reports}</strong>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-sm bg-ok" />
+              <span className="h-2 w-2 shrink-0 rounded-sm bg-ok" />
               Akun baru:{' '}
               <strong className="font-semibold tabular-nums text-ink">{totals.newUsers}</strong>
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
-          {([14, 30] as const).map((days) => (
+        <div className="flex shrink-0 items-center gap-1">
+          {([7, 14, 30] as const).map((days) => (
             <button
               key={days}
               type="button"
@@ -243,7 +279,7 @@ function DailyTrendCard({ points }: { points: TumbuhDailyPoint[] }): ReactNode {
                   : 'border-line bg-surface text-muted hover:text-ink'
               }`}
             >
-              {days} hari
+              {days}h
             </button>
           ))}
         </div>
@@ -254,33 +290,84 @@ function DailyTrendCard({ points }: { points: TumbuhDailyPoint[] }): ReactNode {
           Belum ada data tren harian.
         </div>
       ) : (
-        <div className="mt-4">
-          <div className="flex h-[150px] items-end gap-0.5 rounded-xl border border-line/60 bg-surface2/30 px-1.5 pb-2 pt-3 sm:gap-1 sm:px-2.5">
-            {sliced.map((pt) => {
-              const repH = pt.reports > 0 ? Math.max(6, Math.round((pt.reports / totals.maxVal) * 100)) : 0;
-              const usrH = pt.newUsers > 0 ? Math.max(6, Math.round((pt.newUsers / totals.maxVal) * 100)) : 0;
-              const title = `${formatShortDay(pt.date)}: ${pt.reports} sesi, ${pt.newUsers} akun baru`;
+        <div className="mt-3 space-y-2">
+          {activePoint ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line/70 bg-surface2/50 px-2.5 py-1.5 text-[11.5px]">
+              <span className="font-medium tabular-nums text-ink">
+                {formatShortDay(activePoint.date)}
+              </span>
+              <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
+                <span className="inline-flex items-center gap-1 text-muted">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                  <strong className="font-semibold text-ink">{activePoint.reports}</strong> sesi
+                </span>
+                <span className="inline-flex items-center gap-1 text-muted">
+                  <span className="h-1.5 w-1.5 rounded-full bg-ok" />
+                  <strong className="font-semibold text-ink">{activePoint.newUsers}</strong> akun baru
+                </span>
+              </div>
+            </div>
+          ) : null}
 
-              return (
-                <div
-                  key={pt.date}
-                  title={title}
-                  className="group flex h-full min-w-0 flex-1 items-end justify-center gap-[1px] rounded-t hover:bg-surface2 sm:gap-[2px]"
-                >
-                  <div
-                    className="w-1/2 max-w-[10px] rounded-t-sm bg-accent/85 transition-all group-hover:bg-accent"
-                    style={{ height: `${repH}%` }}
-                  />
-                  <div
-                    className="w-1/2 max-w-[10px] rounded-t-sm bg-ok/85 transition-all group-hover:bg-ok"
-                    style={{ height: `${usrH}%` }}
-                  />
-                </div>
-              );
-            })}
+          <div className="flex items-stretch gap-1.5">
+            <div className="flex w-6 shrink-0 flex-col justify-between py-2 text-right text-[10px] tabular-nums text-muted/80">
+              <span>{totals.maxVal}</span>
+              <span>{midScale ?? ''}</span>
+              <span>0</span>
+            </div>
+
+            <div className="relative min-w-0 flex-1 overflow-hidden rounded-xl border border-line/60 bg-surface2/30 px-1.5 pb-2 pt-3 sm:px-2">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-3 bottom-2 flex flex-col justify-between"
+              >
+                <div className="border-t border-dashed border-line/60" />
+                <div className="border-t border-dashed border-line/50" />
+                <div className="border-t border-line/70" />
+              </div>
+
+              <div className="relative flex h-[142px] items-end gap-0.5 sm:gap-1">
+                {sliced.map((pt) => {
+                  const repH = pt.reports > 0 ? Math.round((pt.reports / totals.maxVal) * 100) : 0;
+                  const usrH = pt.newUsers > 0 ? Math.round((pt.newUsers / totals.maxVal) * 100) : 0;
+                  const isSelected = activePoint?.date === pt.date;
+                  const title = `${formatShortDay(pt.date)}: ${pt.reports} sesi, ${pt.newUsers} akun baru`;
+
+                  return (
+                    <button
+                      key={pt.date}
+                      type="button"
+                      title={title}
+                      aria-label={title}
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedDate(pt.date)}
+                      onMouseEnter={() => setSelectedDate(pt.date)}
+                      className={`group flex h-full min-w-0 flex-1 items-end justify-center gap-[1px] rounded-md px-[1px] transition-colors sm:gap-[2px] ${
+                        isSelected
+                          ? 'bg-accent/10 ring-1 ring-accent/35'
+                          : 'hover:bg-surface2/80'
+                      }`}
+                    >
+                      {pt.reports > 0 ? (
+                        <span
+                          className="min-h-[5px] w-1/2 max-w-[10px] rounded-t-sm bg-accent/85 transition-all group-hover:bg-accent"
+                          style={{ height: `${repH}%` }}
+                        />
+                      ) : null}
+                      {pt.newUsers > 0 ? (
+                        <span
+                          className="min-h-[5px] w-1/2 max-w-[10px] rounded-t-sm bg-ok/85 transition-all group-hover:bg-ok"
+                          style={{ height: `${usrH}%` }}
+                        />
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          <div className="mt-1.5 flex items-center justify-between px-1 text-[10.5px] tabular-nums text-muted">
+          <div className="flex items-center justify-between pl-7 pr-1 text-[10.5px] tabular-nums text-muted">
             <span>{firstDate ? formatShortDay(firstDate) : ''}</span>
             <span>{midDate ? formatShortDay(midDate) : ''}</span>
             <span>{lastDate ? formatShortDay(lastDate) : ''}</span>
@@ -291,7 +378,16 @@ function DailyTrendCard({ points }: { points: TumbuhDailyPoint[] }): ReactNode {
   );
 }
 
+type FeedFilter = 'all' | TumbuhActivityEvent['kind'];
+
 function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactNode {
+  const [kindFilter, setKindFilter] = useState<FeedFilter>('all');
+
+  const groupedEvents = useMemo(() => {
+    const filtered = kindFilter === 'all' ? events : events.filter((e) => e.kind === kindFilter);
+    return groupActivityEvents(filtered);
+  }, [events, kindFilter]);
+
   const kindMeta = (kind: TumbuhActivityEvent['kind']) => {
     if (kind === 'report') {
       return {
@@ -315,44 +411,75 @@ function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactN
   };
 
   return (
-    <section className="card flex flex-col p-4 lg:col-span-5">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
+    <section className="card flex min-w-0 flex-col overflow-hidden p-4 lg:col-span-5">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Activity size={13} className="text-accent" />
+          <Activity size={13} className="shrink-0 text-accent" />
           <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
             Aktivitas Terbaru
           </h2>
         </div>
-        <span className="text-[11px] tabular-nums text-muted">{events.length} terbaru</span>
+
+        <div className="flex flex-wrap items-center gap-1">
+          {(
+            [
+              { id: 'all', label: 'Semua' },
+              { id: 'report', label: 'Sesi' },
+              { id: 'student', label: 'Anak' },
+              { id: 'signup', label: 'Daftar' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setKindFilter(tab.id)}
+              className={`rounded-md px-1.5 py-0.5 text-[10.5px] ${
+                kindFilter === tab.id
+                  ? 'bg-accent-soft font-medium text-accent-ink'
+                  : 'text-muted hover:text-ink'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {events.length === 0 ? (
+      {groupedEvents.length === 0 ? (
         <div className="py-10 text-center text-[12px] text-muted">
-          Belum ada aktivitas terbaru.
+          Belum ada aktivitas pada kategori ini.
         </div>
       ) : (
-        <div className="max-h-[196px] divide-y divide-line/60 overflow-y-auto pr-1">
-          {events.map((ev) => {
+        <div className="max-h-[232px] divide-y divide-line/60 overflow-y-auto pr-1">
+          {groupedEvents.map((ev) => {
             const meta = kindMeta(ev.kind);
-            const actor = ev.tutoringName ? `${ev.tutoringName} (${ev.username})` : ev.username;
+            const actor = ev.tutoringName || ev.username;
 
             return (
-              <div key={ev.id} className="flex items-start justify-between gap-2 py-2 first:pt-0 last:pb-0">
+              <div
+                key={ev.id}
+                className="flex min-w-0 items-start justify-between gap-2 py-2 first:pt-0 last:pb-0"
+              >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
                     <span
                       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${meta.className}`}
                     >
                       {meta.icon}
                       {meta.label}
+                      {ev.count > 1 ? ` ×${ev.count}` : ''}
                     </span>
-                    <span className="truncate text-[12px] font-medium text-ink">{actor}</span>
+                    <span className="min-w-0 truncate text-[12px] font-medium text-ink">
+                      {actor}
+                    </span>
                   </div>
-                  <p className="mt-0.5 truncate text-[11.5px] text-muted">{ev.detail}</p>
+                  <p className="mt-0.5 line-clamp-2 break-words text-[11.5px] text-muted">
+                    {ev.detail}
+                  </p>
                 </div>
                 <span
                   title={formatDateTime(ev.occurredAt)}
-                  className="shrink-0 text-[11px] tabular-nums text-muted"
+                  className="shrink-0 whitespace-nowrap text-[10.5px] tabular-nums text-muted"
                 >
                   {timeAgo(ev.occurredAt)}
                 </span>
@@ -413,9 +540,23 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
   const detailQuery = useTumbuhUserDetail(user.id, true);
   const detail = detailQuery.data?.ok ? detailQuery.data.data : null;
   const error = detailQuery.data && !detailQuery.data.ok ? detailQuery.data.error.message : null;
+  const demo = isDemoUser(user);
 
   return (
-    <div className="space-y-3 border-t border-line bg-surface2/30 px-3.5 py-3 sm:px-4 sm:py-3.5">
+    <div
+      className={`space-y-3 border-t border-line px-3.5 py-3 sm:px-4 sm:py-3.5 ${
+        demo ? 'border-l-4 border-l-amber-500 bg-amber-500/[0.06] dark:bg-amber-400/[0.06]' : 'bg-surface2/30'
+      }`}
+    >
+      {demo ? (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11.5px] text-amber-800 dark:text-amber-200">
+          <FlaskConical size={13} className="mt-0.5 shrink-0" />
+          <span>
+            <strong>Akun Demo</strong> — seluruh laporan, anak didik, dan jurnal akun ini dipisahkan
+            agar tidak memengaruhi akumulasi KPI, funnel, tren harian, maupun aktivitas terbaru.
+          </span>
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11.5px] text-muted">
           {user.lastSignInAt
@@ -624,20 +765,30 @@ export function TumbuhPage(): ReactNode {
   const query = useTumbuh();
   const [filter, setFilter] = useState<TumbuhFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('lastUsed');
+  const [showDemo, setShowDemo] = useState(true);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const error = query.data && !query.data.ok ? query.data.error.message : null;
   const overview = query.data?.ok ? query.data.data : null;
   const users = overview?.users ?? [];
+  const realUsers = useMemo(() => users.filter((u) => !isDemoUser(u)), [users]);
+  const demoUsersCount = overview?.summary.demoUsers ?? users.length - realUsers.length;
+  const demoReportsCount =
+    overview?.summary.demoReports ??
+    users.filter((u) => isDemoUser(u)).reduce((sum, u) => sum + u.reportCount, 0);
 
-  const withLogoCount = useMemo(() => users.filter((u) => Boolean(u.logoPath)).length, [users]);
+  const withLogoCount = useMemo(
+    () => realUsers.filter((u) => Boolean(u.logoPath)).length,
+    [realUsers],
+  );
   const stuckCount = useMemo(
-    () => users.filter((u) => !u.hasProfile || u.studentCount === 0).length,
-    [users],
+    () => realUsers.filter((u) => !u.hasProfile || u.studentCount === 0).length,
+    [realUsers],
   );
 
   const visibleUsers = useMemo(() => {
-    const base = filterTumbuhUsers(users, filter);
+    const pool = showDemo ? users : realUsers;
+    const base = filterTumbuhUsers(pool, filter);
     const q = search.trim().toLowerCase();
     const searched = q
       ? base.filter((u) =>
@@ -659,7 +810,7 @@ export function TumbuhPage(): ReactNode {
       const bMs = b.lastUsedAt ? Date.parse(b.lastUsedAt) : -1;
       return bMs - aMs || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
     });
-  }, [users, filter, search, sortBy]);
+  }, [users, realUsers, showDemo, filter, search, sortBy]);
 
   const filterButtons: Array<{ id: TumbuhFilter; label: string; count?: number }> = [
     { id: 'all', label: 'Semua', count: overview?.summary.totalUsers },
@@ -726,7 +877,7 @@ export function TumbuhPage(): ReactNode {
             <KpiCard
               label="User aktif (24 jam)"
               value={overview.summary.active24h}
-              hint={`dari ${overview.summary.totalUsers} total akun`}
+              hint={`dari ${overview.summary.totalUsers} akun real`}
             />
             <KpiCard
               label="User aktif (7 hari)"
@@ -734,14 +885,14 @@ export function TumbuhPage(): ReactNode {
               hint={`aktif 30 hari: ${overview.summary.active30d}`}
             />
             <KpiCard
-              label="Total akun"
+              label="Total akun real"
               value={overview.summary.totalUsers}
-              hint={`${overview.summary.withProfile} profil · ${withLogoCount} logo · ${overview.summary.withSignature ?? 0} TTD`}
+              hint={`${overview.summary.withProfile} profil · ${withLogoCount} logo${demoUsersCount > 0 ? ` · ${demoUsersCount} demo dipisah` : ''}`}
             />
             <KpiCard
-              label="Total sesi tercatat"
+              label="Total laporan real"
               value={overview.summary.totalReports ?? 0}
-              hint={`${overview.summary.totalStudents ?? 0} anak · ${overview.summary.totalPhotos ?? 0} foto · ${overview.summary.totalJournals ?? 0} jurnal`}
+              hint={`${overview.summary.totalStudents ?? 0} anak · ${overview.summary.totalPhotos ?? 0} foto${demoReportsCount > 0 ? ` · excl. ${demoReportsCount} demo` : ''}`}
             />
           </div>
 
@@ -774,6 +925,21 @@ export function TumbuhPage(): ReactNode {
                   </button>
                 );
               })}
+
+              {demoUsersCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowDemo((v) => !v)}
+                  className={`inline-flex items-center gap-1 rounded-[10px] border px-2.5 py-1 text-[12px] ${
+                    showDemo
+                      ? 'border-amber-500/45 bg-amber-500/15 font-medium text-amber-700 dark:text-amber-300'
+                      : 'border-line bg-surface text-muted hover:text-ink'
+                  }`}
+                >
+                  <FlaskConical size={11} />
+                  {showDemo ? 'Demo tampil' : 'Demo disembunyikan'}
+                </button>
+              ) : null}
             </div>
 
             <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -809,20 +975,31 @@ export function TumbuhPage(): ReactNode {
               <div className="card divide-y divide-line overflow-hidden md:hidden">
                 {visibleUsers.map((user) => {
                   const open = Boolean(expanded[user.id]);
-                  const isDemo = user.username.toLowerCase() === 'rina';
+                  const demo = isDemoUser(user);
                   const subtitle = [user.displayName, user.tutoringName]
                     .filter(Boolean)
                     .join(' · ');
                   const meta = activityMeta(activityBucket(user.lastUsedAt));
 
                   return (
-                    <div key={user.id}>
+                    <div
+                      key={user.id}
+                      className={
+                        demo
+                          ? 'border-l-4 border-l-amber-500 bg-amber-500/[0.07] dark:bg-amber-400/[0.08]'
+                          : undefined
+                      }
+                    >
                       <button
                         type="button"
                         onClick={() => toggleRow(user.id)}
                         aria-expanded={open}
-                        className={`w-full space-y-2 px-3.5 py-3 text-left transition-colors hover:bg-surface2/60 ${
-                          open ? 'bg-surface2/40' : ''
+                        className={`w-full space-y-2 px-3.5 py-3 text-left transition-colors ${
+                          demo
+                            ? 'hover:bg-amber-500/[0.12] dark:hover:bg-amber-400/[0.13]'
+                            : open
+                              ? 'bg-surface2/40 hover:bg-surface2/60'
+                              : 'hover:bg-surface2/60'
                         }`}
                       >
                         <div className="flex items-start gap-2.5">
@@ -843,11 +1020,7 @@ export function TumbuhPage(): ReactNode {
                                 <span className="truncate font-mono text-[12.5px] font-medium text-ink">
                                   {user.username}
                                 </span>
-                                {isDemo ? (
-                                  <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-ink">
-                                    demo
-                                  </span>
-                                ) : null}
+                                {demo ? <DemoBadge /> : null}
                                 {!user.hasProfile ? (
                                   <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
                                     belum profil
@@ -880,6 +1053,12 @@ export function TumbuhPage(): ReactNode {
                           </span>
                         </div>
 
+                        {demo ? (
+                          <div className="pl-6 text-[10.5px] font-medium text-amber-700 dark:text-amber-300">
+                            Tidak dihitung di total laporan & analitik real
+                          </div>
+                        ) : null}
+
                         <div className="flex flex-wrap items-center justify-between gap-2 pl-6">
                           <SetupBadges user={user} />
                           <span className="text-[10.5px] tabular-nums text-muted">
@@ -898,125 +1077,130 @@ export function TumbuhPage(): ReactNode {
               <div className="card hidden overflow-hidden md:block">
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left">
-                  <thead>
-                    <tr>
-                      {['Bimbel & User', 'Setup Fitur', 'Status', 'Terakhir dipakai', 'Aktivitas', 'Terdaftar'].map(
-                        (heading) => (
-                          <th
-                            key={heading}
-                            className="border-b border-line bg-surface2/40 px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
-                          >
-                            {heading}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visibleUsers.map((user) => {
-                      const open = Boolean(expanded[user.id]);
-                      const isDemo = user.username.toLowerCase() === 'rina';
-                      const subtitle = [user.displayName, user.tutoringName]
-                        .filter(Boolean)
-                        .join(' · ');
-                      const meta = activityMeta(activityBucket(user.lastUsedAt));
+                    <thead>
+                      <tr>
+                        {['Bimbel & User', 'Setup Fitur', 'Status', 'Terakhir dipakai', 'Aktivitas', 'Terdaftar'].map(
+                          (heading) => (
+                            <th
+                              key={heading}
+                              className="border-b border-line bg-surface2/40 px-4 py-2.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted"
+                            >
+                              {heading}
+                            </th>
+                          ),
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleUsers.map((user) => {
+                        const open = Boolean(expanded[user.id]);
+                        const demo = isDemoUser(user);
+                        const subtitle = [user.displayName, user.tutoringName]
+                          .filter(Boolean)
+                          .join(' · ');
+                        const meta = activityMeta(activityBucket(user.lastUsedAt));
 
-                      return (
-                        <Fragment key={user.id}>
-                          <tr
-                            onClick={() => toggleRow(user.id)}
-                            className={`cursor-pointer border-b border-line/60 transition-colors hover:bg-surface2/60 ${
-                              open ? 'bg-surface2/40' : ''
-                            }`}
-                          >
-                            <td className="px-4 py-3">
-                              <div className="flex min-w-[210px] items-center gap-2.5">
-                                <ChevronDown
-                                  size={14}
-                                  className={`shrink-0 text-muted transition-transform ${
-                                    open ? 'rotate-0' : '-rotate-90'
-                                  }`}
-                                />
-                                <BimbelLogo
-                                  logoPath={user.logoPath}
-                                  alt={user.tutoringName || user.username}
-                                />
-                                <div className="min-w-0">
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="font-mono text-[12.5px] font-medium text-ink">
-                                      {user.username}
-                                    </span>
-                                    {isDemo ? (
-                                      <span className="rounded-full bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-accent-ink">
-                                        demo
+                        return (
+                          <Fragment key={user.id}>
+                            <tr
+                              onClick={() => toggleRow(user.id)}
+                              className={`cursor-pointer border-b border-line/60 transition-colors ${
+                                demo
+                                  ? 'border-l-4 border-l-amber-500 bg-amber-500/[0.07] hover:bg-amber-500/[0.12] dark:bg-amber-400/[0.08] dark:hover:bg-amber-400/[0.13]'
+                                  : open
+                                    ? 'bg-surface2/40 hover:bg-surface2/60'
+                                    : 'hover:bg-surface2/60'
+                              }`}
+                            >
+                              <td className="px-4 py-3">
+                                <div className="flex min-w-[210px] items-center gap-2.5">
+                                  <ChevronDown
+                                    size={14}
+                                    className={`shrink-0 text-muted transition-transform ${
+                                      open ? 'rotate-0' : '-rotate-90'
+                                    }`}
+                                  />
+                                  <BimbelLogo
+                                    logoPath={user.logoPath}
+                                    alt={user.tutoringName || user.username}
+                                  />
+                                  <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-mono text-[12.5px] font-medium text-ink">
+                                        {user.username}
                                       </span>
-                                    ) : null}
-                                    {!user.hasProfile ? (
-                                      <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
-                                        belum isi profil
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  {subtitle ? (
-                                    <div className="mt-0.5 truncate text-[11.5px] text-muted">
-                                      {subtitle}
+                                      {demo ? <DemoBadge /> : null}
+                                      {!user.hasProfile ? (
+                                        <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
+                                          belum isi profil
+                                        </span>
+                                      ) : null}
                                     </div>
-                                  ) : null}
-                                </div>
-                              </div>
-                            </td>
-
-                            <td className="px-4 py-3">
-                              <SetupBadges user={user} />
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3">
-                              <span
-                                className={`inline-flex rounded-full px-2 py-0.5 text-[11.5px] ${meta.className}`}
-                              >
-                                {meta.label}
-                              </span>
-                            </td>
-
-                            <td className="whitespace-nowrap px-4 py-3">
-                              {user.lastUsedAt ? (
-                                <div title={formatDateTime(user.lastUsedAt)}>
-                                  <div className="text-[12.5px] text-ink">
-                                    {timeAgo(user.lastUsedAt)}
-                                  </div>
-                                  <div className="text-[11px] text-muted">
-                                    {formatDateTime(user.lastUsedAt)}
+                                    {subtitle ? (
+                                      <div className="mt-0.5 truncate text-[11.5px] text-muted">
+                                        {subtitle}
+                                      </div>
+                                    ) : null}
                                   </div>
                                 </div>
-                              ) : (
-                                <span className="text-[12.5px] text-muted">belum pernah</span>
-                              )}
-                            </td>
+                              </td>
 
-                            <td className="whitespace-nowrap px-4 py-3">
-                              <div className="text-[12.5px] tabular-nums text-ink">
-                                {user.studentCount} anak · {user.reportCount} laporan
-                              </div>
-                              <div className="text-[11px] tabular-nums text-muted">
-                                {user.journalCount ?? 0} jurnal · {user.photoCount ?? 0} foto
-                              </div>
-                            </td>
+                              <td className="px-4 py-3">
+                                <SetupBadges user={user} />
+                              </td>
 
-                            <td className="whitespace-nowrap px-4 py-3 text-[12.5px] tabular-nums text-muted">
-                              {formatDate(user.createdAt)}
-                            </td>
-                          </tr>
+                              <td className="whitespace-nowrap px-4 py-3">
+                                <span
+                                  className={`inline-flex rounded-full px-2 py-0.5 text-[11.5px] ${meta.className}`}
+                                >
+                                  {meta.label}
+                                </span>
+                              </td>
 
-                          {open ? (
-                            <tr className="border-b border-line">
-                              <td colSpan={6} className="p-0">
-                                <BimbelDetailPanel user={user} />
+                              <td className="whitespace-nowrap px-4 py-3">
+                                {user.lastUsedAt ? (
+                                  <div title={formatDateTime(user.lastUsedAt)}>
+                                    <div className="text-[12.5px] text-ink">
+                                      {timeAgo(user.lastUsedAt)}
+                                    </div>
+                                    <div className="text-[11px] text-muted">
+                                      {formatDateTime(user.lastUsedAt)}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-[12.5px] text-muted">belum pernah</span>
+                                )}
+                              </td>
+
+                              <td className="whitespace-nowrap px-4 py-3">
+                                <div className="text-[12.5px] tabular-nums text-ink">
+                                  {user.studentCount} anak · {user.reportCount} laporan
+                                </div>
+                                <div className="text-[11px] tabular-nums text-muted">
+                                  {user.journalCount ?? 0} jurnal · {user.photoCount ?? 0} foto
+                                </div>
+                                {demo ? (
+                                  <div className="mt-0.5 text-[10.5px] font-medium text-amber-700 dark:text-amber-300">
+                                    Tidak dihitung di total laporan
+                                  </div>
+                                ) : null}
+                              </td>
+
+                              <td className="whitespace-nowrap px-4 py-3 text-[12.5px] tabular-nums text-muted">
+                                {formatDate(user.createdAt)}
                               </td>
                             </tr>
-                          ) : null}
-                        </Fragment>
-                      );
-                    })}
+
+                            {open ? (
+                              <tr className="border-b border-line">
+                                <td colSpan={6} className="p-0">
+                                  <BimbelDetailPanel user={user} />
+                                </td>
+                              </tr>
+                            ) : null}
+                          </Fragment>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
