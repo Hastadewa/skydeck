@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   Activity,
@@ -166,21 +166,35 @@ function BimbelLogo({
   size?: number;
 }): ReactNode {
   const [failedPath, setFailedPath] = useState<string | null>(null);
+  const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const src = logoPath ? `/api/platforms/tumbuh/logo?path=${encodeURIComponent(logoPath)}` : null;
 
   if (!src || failedPath === logoPath) {
     return <TumbuhLogo size={size} className="shrink-0" decorative />;
   }
 
+  const isLoaded = loadedPath === logoPath;
+
   return (
-    <img
-      src={src}
-      alt={`Logo ${alt}`}
-      loading="lazy"
-      onError={() => setFailedPath(logoPath ?? null)}
+    <span
       style={{ width: size, height: size }}
-      className="shrink-0 rounded-[10px] border border-line bg-white object-contain p-0.5"
-    />
+      className="relative inline-block shrink-0 overflow-hidden rounded-[10px] border border-line bg-white p-0.5"
+    >
+      {!isLoaded ? <span aria-hidden="true" className="shimmer absolute inset-0" /> : null}
+      <img
+        src={src}
+        alt={`Logo ${alt}`}
+        loading="lazy"
+        decoding="async"
+        width={size}
+        height={size}
+        onLoad={() => setLoadedPath(logoPath ?? null)}
+        onError={() => setFailedPath(logoPath ?? null)}
+        className={`h-full w-full object-contain transition-opacity duration-200 ${
+          isLoaded ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+    </span>
   );
 }
 
@@ -1009,6 +1023,76 @@ function photoProxyUrl(path: string): string {
   return `/api/platforms/tumbuh/photo?path=${encodeURIComponent(path)}`;
 }
 
+const INITIAL_PHOTO_LIMIT = 6;
+
+function PhotoThumb({
+  photo,
+  onClick,
+}: {
+  photo: TumbuhPhotoSample;
+  onClick: () => void;
+}): ReactNode {
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setStatus('loaded');
+    }
+  }, [photo.storagePath]);
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={photo.caption || photo.reportTopic || 'Lihat foto'}
+      style={{ contentVisibility: 'auto', containIntrinsicSize: '120px 120px' }}
+      className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-surface2 text-left focus:outline-none focus:ring-2 focus:ring-accent/50"
+    >
+      {status === 'loading' ? (
+        <div
+          aria-hidden="true"
+          className="shimmer absolute inset-0 flex items-center justify-center"
+        >
+          <ImageIcon size={16} className="relative z-10 text-muted/40" />
+        </div>
+      ) : null}
+
+      {status === 'error' ? (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-[10px] text-muted">
+          <ImageIcon size={16} />
+          <span>Tidak tersedia</span>
+        </div>
+      ) : (
+        <img
+          ref={imgRef}
+          src={photoProxyUrl(photo.storagePath)}
+          alt={photo.caption || photo.reportTopic || 'Foto kegiatan'}
+          loading="lazy"
+          decoding="async"
+          fetchPriority="low"
+          width={160}
+          height={160}
+          onLoad={() => setStatus('loaded')}
+          onError={() => setStatus('error')}
+          className={`h-full w-full object-cover transition-all duration-200 group-hover:scale-105 ${
+            status === 'loaded' ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+      )}
+
+      {status === 'loaded' && (photo.reportDate || photo.caption) ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-1.5 pb-1 pt-4 text-[10px] leading-tight text-white">
+          <div className="truncate">
+            {photo.caption || photo.reportTopic || formatShortDay(photo.reportDate)}
+          </div>
+        </div>
+      ) : null}
+    </button>
+  );
+}
+
 function PhotoLightbox({
   items,
   index,
@@ -1021,6 +1105,17 @@ function PhotoLightbox({
   onClose: () => void;
 }): ReactNode {
   const current = items[index];
+  const src = current ? photoProxyUrl(current.storagePath) : '';
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const [imgStatus, setImgStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+
+  useEffect(() => {
+    setImgStatus('loading');
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setImgStatus('loaded');
+    }
+  }, [src]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1036,7 +1131,6 @@ function PhotoLightbox({
   }, [index, items.length, onChangeIndex, onClose]);
 
   if (!current) return null;
-  const src = photoProxyUrl(current.storagePath);
 
   return (
     <div
@@ -1083,12 +1177,33 @@ function PhotoLightbox({
           </div>
         </div>
 
-        <div className="relative flex min-h-[240px] items-center justify-center bg-black/60 p-3 sm:p-4">
-          <img
-            src={src}
-            alt={current.caption || 'Foto kegiatan bimbel'}
-            className="max-h-[70dvh] max-w-full rounded-lg object-contain"
-          />
+        <div className="relative flex min-h-[260px] items-center justify-center bg-black/60 p-3 sm:min-h-[340px] sm:p-4">
+          {imgStatus === 'loading' ? (
+            <div className="flex h-[240px] w-full max-w-md flex-col items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 sm:h-[300px]">
+              <ImageIcon size={24} className="animate-pulse text-white/35" />
+              <span className="text-[11.5px] text-white/55">Memuat foto…</span>
+            </div>
+          ) : null}
+
+          {imgStatus === 'error' ? (
+            <div className="flex h-[220px] flex-col items-center justify-center gap-2 text-white/60">
+              <ImageIcon size={24} />
+              <span className="text-[12px]">Foto gagal dimuat dari storage.</span>
+            </div>
+          ) : (
+            <img
+              ref={imgRef}
+              key={src}
+              src={src}
+              alt={current.caption || 'Foto kegiatan bimbel'}
+              decoding="async"
+              onLoad={() => setImgStatus('loaded')}
+              onError={() => setImgStatus('error')}
+              className={`max-h-[70dvh] max-w-full rounded-lg object-contain transition-opacity duration-200 ${
+                imgStatus === 'loaded' ? 'opacity-100' : 'pointer-events-none absolute opacity-0'
+              }`}
+            />
+          )}
 
           {items.length > 1 ? (
             <>
@@ -1129,9 +1244,12 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
   const error = detailQuery.data && !detailQuery.data.ok ? detailQuery.data.error.message : null;
   const demo = isDemoUser(user);
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; index: number } | null>(null);
-  const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
+  const [showAllPhotos, setShowAllPhotos] = useState(false);
 
   const recentPhotos: TumbuhPhotoSample[] = detail?.recentPhotos ?? [];
+  const displayedPhotos = showAllPhotos
+    ? recentPhotos
+    : recentPhotos.slice(0, INITIAL_PHOTO_LIMIT);
   const openGalleryAt = (idx: number) => {
     setLightbox({
       index: idx,
@@ -1260,48 +1378,33 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
 
           {recentPhotos.length > 0 ? (
             <div className="overflow-hidden rounded-xl border border-line bg-surface">
-              <div className="flex items-center justify-between gap-2 border-b border-line/70 bg-surface2/40 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-surface2/40 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
                 <span className="inline-flex items-center gap-1.5">
                   <Camera size={12} />
-                  Galeri Foto Laporan ({recentPhotos.length}
-                  {detail.totalPhotos > recentPhotos.length ? ` dari ${detail.totalPhotos}` : ''})
+                  Galeri Foto ({displayedPhotos.length}
+                  {detail.totalPhotos > displayedPhotos.length ? ` / ${detail.totalPhotos}` : ''})
                 </span>
-                <span className="normal-case tracking-normal text-[10.5px] font-normal">
-                  Ketuk foto untuk memperbesar
-                </span>
+                <div className="flex items-center gap-2 normal-case tracking-normal">
+                  {recentPhotos.length > INITIAL_PHOTO_LIMIT ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllPhotos((v) => !v)}
+                      className="rounded-md border border-line bg-surface px-2 py-0.5 text-[10.5px] font-medium text-ink hover:bg-surface2"
+                    >
+                      {showAllPhotos
+                        ? `Ringkas (${INITIAL_PHOTO_LIMIT})`
+                        : `Lihat semua (${recentPhotos.length})`}
+                    </button>
+                  ) : null}
+                  <span className="hidden text-[10.5px] font-normal sm:inline">
+                    Ketuk untuk perbesar
+                  </span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 md:grid-cols-6">
-                {recentPhotos.map((ph, idx) => (
-                  <button
-                    key={ph.id}
-                    type="button"
-                    onClick={() => openGalleryAt(idx)}
-                    title={ph.caption || ph.reportTopic || 'Lihat foto'}
-                    className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-surface2 text-left focus:outline-none focus:ring-2 focus:ring-accent/50"
-                  >
-                    {failedPhotos[ph.id] ? (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-[10px] text-muted">
-                        <ImageIcon size={16} />
-                        <span>Tidak tersedia</span>
-                      </div>
-                    ) : (
-                      <img
-                        src={photoProxyUrl(ph.storagePath)}
-                        alt={ph.caption || ph.reportTopic || 'Foto kegiatan'}
-                        loading="lazy"
-                        onError={() => setFailedPhotos((prev) => ({ ...prev, [ph.id]: true }))}
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                      />
-                    )}
-                    {ph.reportDate || ph.caption ? (
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-1.5 pb-1 pt-4 text-[10px] leading-tight text-white">
-                        <div className="truncate">
-                          {ph.caption || ph.reportTopic || formatShortDay(ph.reportDate)}
-                        </div>
-                      </div>
-                    ) : null}
-                  </button>
+              <div className="grid grid-cols-3 gap-2 p-2.5 sm:grid-cols-4 sm:p-3 md:grid-cols-6">
+                {displayedPhotos.map((ph, idx) => (
+                  <PhotoThumb key={ph.id} photo={ph} onClick={() => openGalleryAt(idx)} />
                 ))}
               </div>
             </div>
