@@ -58,6 +58,78 @@ import { useUi } from '../lib/ui.js';
 
 type SortKey = 'lastUsed' | 'reports' | 'created' | 'name';
 
+const INITIAL_LIST_LIMIT = 5;
+const LIST_STEP = 10;
+
+function ListPaginationFooter({
+  shown,
+  total,
+  noun,
+  onMore,
+  onViewAll,
+  onCollapse,
+  compact = false,
+}: {
+  shown: number;
+  total: number;
+  noun: string;
+  onMore?: () => void;
+  onViewAll: () => void;
+  onCollapse: () => void;
+  compact?: boolean;
+}): ReactNode {
+  if (total <= INITIAL_LIST_LIMIT) return null;
+  const remaining = total - shown;
+  const nextBatch = Math.min(LIST_STEP, remaining);
+
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-2 ${
+        compact
+          ? 'mt-2.5 border-t border-line/60 pt-2.5 text-[11px]'
+          : 'rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[12px]'
+      }`}
+    >
+      <span className="tabular-nums text-muted">
+        Menampilkan <strong className="font-medium text-ink">{shown}</strong> dari{' '}
+        <strong className="font-medium text-ink">{total}</strong> {noun}
+      </span>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {remaining > 0 && onMore && remaining > nextBatch ? (
+          <button
+            type="button"
+            onClick={onMore}
+            className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-ink hover:bg-surface2"
+          >
+            Tampilkan +{nextBatch}
+          </button>
+        ) : null}
+
+        {remaining > 0 ? (
+          <button
+            type="button"
+            onClick={onViewAll}
+            className="rounded-lg border border-accent/40 bg-accent-soft px-2.5 py-1 text-[11.5px] font-medium text-accent-ink hover:opacity-90"
+          >
+            Lihat semua ({total})
+          </button>
+        ) : null}
+
+        {shown > INITIAL_LIST_LIMIT ? (
+          <button
+            type="button"
+            onClick={onCollapse}
+            className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-muted hover:text-ink"
+          >
+            Ringkas ({INITIAL_LIST_LIMIT})
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function KpiCard({
   label,
   value,
@@ -396,11 +468,14 @@ type FeedFilter = 'all' | TumbuhActivityEvent['kind'];
 
 function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactNode {
   const [kindFilter, setKindFilter] = useState<FeedFilter>('all');
+  const [showAll, setShowAll] = useState(false);
 
   const groupedEvents = useMemo(() => {
     const filtered = kindFilter === 'all' ? events : events.filter((e) => e.kind === kindFilter);
     return groupActivityEvents(filtered);
   }, [events, kindFilter]);
+
+  const displayedEvents = showAll ? groupedEvents : groupedEvents.slice(0, INITIAL_LIST_LIMIT);
 
   const kindMeta = (kind: TumbuhActivityEvent['kind']) => {
     if (kind === 'report') {
@@ -454,7 +529,10 @@ function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactN
             <button
               key={tab.id}
               type="button"
-              onClick={() => setKindFilter(tab.id)}
+              onClick={() => {
+                setKindFilter(tab.id);
+                setShowAll(false);
+              }}
               className={`rounded-md px-1.5 py-0.5 text-[10.5px] ${
                 kindFilter === tab.id
                   ? 'bg-accent-soft font-medium text-accent-ink'
@@ -472,43 +550,58 @@ function ActivityFeedCard({ events }: { events: TumbuhActivityEvent[] }): ReactN
           Belum ada aktivitas pada kategori ini.
         </div>
       ) : (
-        <div className="max-h-[232px] divide-y divide-line/60 overflow-y-auto pr-1">
-          {groupedEvents.map((ev) => {
-            const meta = kindMeta(ev.kind);
-            const actor = ev.tutoringName || ev.username;
+        <>
+          <div
+            className={`divide-y divide-line/60 pr-1 ${
+              showAll ? 'max-h-[320px] overflow-y-auto' : ''
+            }`}
+          >
+            {displayedEvents.map((ev) => {
+              const meta = kindMeta(ev.kind);
+              const actor = ev.tutoringName || ev.username;
 
-            return (
-              <div
-                key={ev.id}
-                className="flex min-w-0 items-start justify-between gap-2 py-2 first:pt-0 last:pb-0"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${meta.className}`}
-                    >
-                      {meta.icon}
-                      {meta.label}
-                      {ev.count > 1 ? ` ×${ev.count}` : ''}
-                    </span>
-                    <span className="min-w-0 truncate text-[12px] font-medium text-ink">
-                      {actor}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 break-words text-[11.5px] text-muted">
-                    {ev.detail}
-                  </p>
-                </div>
-                <span
-                  title={formatDateTime(ev.occurredAt)}
-                  className="shrink-0 whitespace-nowrap text-[10.5px] tabular-nums text-muted"
+              return (
+                <div
+                  key={ev.id}
+                  className="flex min-w-0 items-start justify-between gap-2 py-2 first:pt-0 last:pb-0"
                 >
-                  {timeAgo(ev.occurredAt)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium ${meta.className}`}
+                      >
+                        {meta.icon}
+                        {meta.label}
+                        {ev.count > 1 ? ` ×${ev.count}` : ''}
+                      </span>
+                      <span className="min-w-0 truncate text-[12px] font-medium text-ink">
+                        {actor}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 line-clamp-2 break-words text-[11.5px] text-muted">
+                      {ev.detail}
+                    </p>
+                  </div>
+                  <span
+                    title={formatDateTime(ev.occurredAt)}
+                    className="shrink-0 whitespace-nowrap text-[10.5px] tabular-nums text-muted"
+                  >
+                    {timeAgo(ev.occurredAt)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+
+          <ListPaginationFooter
+            compact
+            shown={displayedEvents.length}
+            total={groupedEvents.length}
+            noun="aktivitas"
+            onViewAll={() => setShowAll(true)}
+            onCollapse={() => setShowAll(false)}
+          />
+        </>
       )}
     </section>
   );
@@ -549,6 +642,7 @@ function FeedbackFunnelCard({
   showDemo: boolean;
 }): ReactNode {
   const [fbFilter, setFbFilter] = useState<FeedbackFilter>('all');
+  const [fbLimit, setFbLimit] = useState(INITIAL_LIST_LIMIT);
   const feedbacks = overview.feedbacks ?? [];
   const fbSummary = overview.feedbackSummary ?? {
     totalResponses: 0,
@@ -695,7 +789,10 @@ function FeedbackFunnelCard({
           <button
             key={tab.id}
             type="button"
-            onClick={() => setFbFilter(tab.id)}
+            onClick={() => {
+              setFbFilter(tab.id);
+              setFbLimit(INITIAL_LIST_LIMIT);
+            }}
             className={`inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-[11.5px] ${
               fbFilter === tab.id
                 ? 'border-accent/40 bg-accent-soft font-medium text-accent-ink'
@@ -716,8 +813,9 @@ function FeedbackFunnelCard({
             : 'Tidak ada feedback yang cocok dengan filter atau pencarian.'}
         </div>
       ) : (
-        <div className="grid gap-2.5 md:grid-cols-2">
-          {visibleFeedbacks.map((fb: TumbuhFeedbackItem) => {
+        <>
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {visibleFeedbacks.slice(0, fbLimit).map((fb: TumbuhFeedbackItem) => {
             const demo = Boolean(fb.isDemo || fb.username.toLowerCase() === 'rina');
             const stMeta = feedbackStatusMeta(fb.status);
             const mdMeta = feedbackMoodMeta(fb.mood);
@@ -829,7 +927,18 @@ function FeedbackFunnelCard({
               </article>
             );
           })}
-        </div>
+          </div>
+
+          <ListPaginationFooter
+            compact
+            shown={Math.min(fbLimit, visibleFeedbacks.length)}
+            total={visibleFeedbacks.length}
+            noun="feedback"
+            onMore={() => setFbLimit((prev) => prev + LIST_STEP)}
+            onViewAll={() => setFbLimit(visibleFeedbacks.length)}
+            onCollapse={() => setFbLimit(INITIAL_LIST_LIMIT)}
+          />
+        </>
       )}
     </section>
   );
@@ -1115,6 +1224,7 @@ export function TumbuhPage(): ReactNode {
   const [filter, setFilter] = useState<TumbuhFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('lastUsed');
   const [showDemo, setShowDemo] = useState(true);
+  const [userLimit, setUserLimit] = useState(INITIAL_LIST_LIMIT);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const error = query.data && !query.data.ok ? query.data.error.message : null;
@@ -1160,6 +1270,11 @@ export function TumbuhPage(): ReactNode {
       return bMs - aMs || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
     });
   }, [users, realUsers, showDemo, filter, search, sortBy]);
+
+  const displayedUsers = useMemo(
+    () => visibleUsers.slice(0, userLimit),
+    [visibleUsers, userLimit],
+  );
 
   const filterButtons: Array<{ id: TumbuhFilter; label: string; count?: number }> = [
     { id: 'all', label: 'Semua', count: overview?.summary.totalUsers },
@@ -1267,7 +1382,10 @@ export function TumbuhPage(): ReactNode {
                   <button
                     key={btn.id}
                     type="button"
-                    onClick={() => setFilter(btn.id)}
+                    onClick={() => {
+                      setFilter(btn.id);
+                      setUserLimit(INITIAL_LIST_LIMIT);
+                    }}
                     className={`inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-[12px] ${
                       active
                         ? 'border-accent/40 bg-accent-soft font-medium text-accent-ink'
@@ -1285,7 +1403,10 @@ export function TumbuhPage(): ReactNode {
               {demoUsersCount > 0 ? (
                 <button
                   type="button"
-                  onClick={() => setShowDemo((v) => !v)}
+                  onClick={() => {
+                    setShowDemo((v) => !v);
+                    setUserLimit(INITIAL_LIST_LIMIT);
+                  }}
                   className={`inline-flex items-center gap-1 rounded-[10px] border px-2.5 py-1 text-[12px] ${
                     showDemo
                       ? 'border-amber-500/45 bg-amber-500/15 font-medium text-amber-700 dark:text-amber-300'
@@ -1301,7 +1422,10 @@ export function TumbuhPage(): ReactNode {
             <div className="flex w-full items-center gap-2 sm:w-auto">
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                onChange={(e) => {
+                  setSortBy(e.target.value as SortKey);
+                  setUserLimit(INITIAL_LIST_LIMIT);
+                }}
                 aria-label="Urutkan user"
                 className="min-w-0 flex-1 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink focus:border-accent/50 focus:outline-none sm:flex-none sm:py-1"
               >
@@ -1329,7 +1453,7 @@ export function TumbuhPage(): ReactNode {
             <>
               {/* Mobile Card Accordion (< md) — 100% pas lebar layar HP */}
               <div className="card divide-y divide-line overflow-hidden md:hidden">
-                {visibleUsers.map((user) => {
+                {displayedUsers.map((user) => {
                   const open = Boolean(expanded[user.id]);
                   const demo = isDemoUser(user);
                   const subtitle = [user.displayName, user.tutoringName]
@@ -1448,7 +1572,7 @@ export function TumbuhPage(): ReactNode {
                       </tr>
                     </thead>
                     <tbody>
-                      {visibleUsers.map((user) => {
+                      {displayedUsers.map((user) => {
                         const open = Boolean(expanded[user.id]);
                         const demo = isDemoUser(user);
                         const subtitle = [user.displayName, user.tutoringName]
@@ -1561,6 +1685,15 @@ export function TumbuhPage(): ReactNode {
                   </table>
                 </div>
               </div>
+
+              <ListPaginationFooter
+                shown={displayedUsers.length}
+                total={visibleUsers.length}
+                noun="akun"
+                onMore={() => setUserLimit((prev) => prev + LIST_STEP)}
+                onViewAll={() => setUserLimit(visibleUsers.length)}
+                onCollapse={() => setUserLimit(INITIAL_LIST_LIMIT)}
+              />
             </>
           )}
         </>
