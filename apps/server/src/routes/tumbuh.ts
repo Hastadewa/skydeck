@@ -108,7 +108,7 @@ export function registerTumbuh(
       const contentType = upstream.headers.get('content-type') || 'image/webp';
       const buffer = Buffer.from(await upstream.arrayBuffer());
       reply.header('content-type', contentType);
-      reply.header('cache-control', 'private, max-age=3600');
+      reply.header('cache-control', 'private, max-age=2592000, immutable');
       return reply.send(buffer);
     } catch {
       reply.header('cache-control', 'no-store');
@@ -166,7 +166,7 @@ export function registerTumbuh(
       const contentType = upstream.headers.get('content-type') || 'image/webp';
       const buffer = Buffer.from(await upstream.arrayBuffer());
       reply.header('content-type', contentType);
-      reply.header('cache-control', 'private, max-age=3600');
+      reply.header('cache-control', 'private, max-age=2592000, immutable');
       return reply.send(buffer);
     } catch {
       reply.header('cache-control', 'no-store');

@@ -734,7 +734,7 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       status: 200,
       headers: {
         'content-type': upstream.headers.get('content-type') || 'image/webp',
-        'cache-control': 'private, max-age=3600',
+        'cache-control': 'private, max-age=2592000, immutable',
       },
     });
   });
@@ -762,7 +762,7 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       status: 200,
       headers: {
         'content-type': upstream.headers.get('content-type') || 'image/webp',
-        'cache-control': 'private, max-age=3600',
+        'cache-control': 'private, max-age=2592000, immutable',
       },
     });
   });
