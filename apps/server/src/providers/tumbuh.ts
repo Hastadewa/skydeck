@@ -128,6 +128,30 @@ const userDetailSchema = z.array(
           teacher_name: z.string().nullable().optional(),
           session_fee: z.coerce.number().nullable().optional(),
           photo_count: z.coerce.number().int().nonnegative().default(0),
+          photos: z
+            .array(
+              z.object({
+                id: z.string(),
+                storage_path: z.string(),
+                caption: z.string().nullable().optional(),
+              }),
+            )
+            .nullable()
+            .optional(),
+          created_at: z.string(),
+        }),
+      )
+      .nullable()
+      .optional(),
+    recent_photos: z
+      .array(
+        z.object({
+          id: z.string(),
+          report_id: z.string(),
+          storage_path: z.string(),
+          caption: z.string().nullable().optional(),
+          report_topic: z.string().nullable().optional(),
+          report_date: z.string().nullable().optional(),
           created_at: z.string(),
         }),
       )
@@ -397,13 +421,45 @@ SELECT
         coalesce(r.teacher_name, '') AS teacher_name,
         r.session_fee,
         (SELECT count(*)::int FROM public.report_photos rp WHERE rp.report_id = r.id) AS photo_count,
+        (
+          SELECT coalesce(
+            json_agg(
+              json_build_object(
+                'id', rp.id::text,
+                'storage_path', rp.storage_path,
+                'caption', coalesce(rp.caption, '')
+              ) ORDER BY rp.sort_order, rp.created_at
+            ),
+            '[]'::json
+          )
+          FROM public.report_photos rp
+          WHERE rp.report_id = r.id
+        ) AS photos,
         r.created_at::text AS created_at
       FROM public.daily_reports r
       WHERE r.tutor_id = '${userId}'::uuid
       ORDER BY r.created_at DESC
       LIMIT 5
     ) rep
-  ) AS recent_reports;
+  ) AS recent_reports,
+  (
+    SELECT coalesce(json_agg(ph), '[]'::json)
+    FROM (
+      SELECT
+        rp.id::text AS id,
+        rp.report_id::text AS report_id,
+        rp.storage_path,
+        coalesce(rp.caption, '') AS caption,
+        coalesce(r.topic, r.service_name, '') AS report_topic,
+        coalesce(r.report_date::text, '') AS report_date,
+        rp.created_at::text AS created_at
+      FROM public.report_photos rp
+      LEFT JOIN public.daily_reports r ON r.id = rp.report_id
+      WHERE rp.tutor_id = '${userId}'::uuid
+      ORDER BY rp.created_at DESC
+      LIMIT 12
+    ) ph
+  ) AS recent_photos;
 `.trim();
 }
 
@@ -775,8 +831,26 @@ export function createTumbuhService(
           teacherName: rep.teacher_name?.trim() ?? '',
           sessionFee: rep.session_fee ?? null,
           photoCount: rep.photo_count,
+          photos: (rep.photos ?? [])
+            .filter((p) => Boolean(p.storage_path?.trim()))
+            .map((p) => ({
+              id: p.id,
+              storagePath: p.storage_path.trim(),
+              caption: p.caption?.trim() ?? '',
+            })),
           createdAt: parsePgTimestamp(rep.created_at) ?? rep.created_at,
         })),
+        recentPhotos: (row?.recent_photos ?? [])
+          .filter((ph) => Boolean(ph.storage_path?.trim()))
+          .map((ph) => ({
+            id: ph.id,
+            reportId: ph.report_id,
+            storagePath: ph.storage_path.trim(),
+            caption: ph.caption?.trim() ?? '',
+            reportTopic: ph.report_topic?.trim() ?? '',
+            reportDate: ph.report_date?.trim() ?? '',
+            createdAt: parsePgTimestamp(ph.created_at) ?? ph.created_at,
+          })),
       };
     },
   };

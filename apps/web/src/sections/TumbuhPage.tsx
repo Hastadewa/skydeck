@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   Activity,
@@ -7,6 +7,8 @@ import {
   Banknote,
   Camera,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   FlaskConical,
   GraduationCap,
@@ -19,6 +21,7 @@ import {
   RefreshCw,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   TumbuhActivityEvent,
@@ -27,6 +30,7 @@ import type {
   TumbuhFeedbackMood,
   TumbuhFeedbackStatus,
   TumbuhOverview,
+  TumbuhPhotoSample,
   TumbuhUserRow,
 } from '@skydeck/shared';
 import { useTumbuh, useTumbuhUserDetail } from '../api/queries.js';
@@ -994,11 +998,156 @@ function SetupBadges({ user }: { user: TumbuhUserRow }): ReactNode {
   );
 }
 
+interface LightboxItem {
+  id: string;
+  storagePath: string;
+  caption: string;
+  subtitle: string;
+}
+
+function photoProxyUrl(path: string): string {
+  return `/api/platforms/tumbuh/photo?path=${encodeURIComponent(path)}`;
+}
+
+function PhotoLightbox({
+  items,
+  index,
+  onChangeIndex,
+  onClose,
+}: {
+  items: LightboxItem[];
+  index: number;
+  onChangeIndex: (next: number) => void;
+  onClose: () => void;
+}): ReactNode {
+  const current = items[index];
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft' && items.length > 1) {
+        onChangeIndex((index - 1 + items.length) % items.length);
+      } else if (e.key === 'ArrowRight' && items.length > 1) {
+        onChangeIndex((index + 1) % items.length);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [index, items.length, onChangeIndex, onClose]);
+
+  if (!current) return null;
+  const src = photoProxyUrl(current.storagePath);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pratinjau foto laporan"
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/85 p-3 backdrop-blur-xs sm:p-6"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative flex w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-neutral-950 text-white shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-2 border-b border-white/10 px-4 py-2.5 text-[12px]">
+          <div className="min-w-0 truncate">
+            <span className="font-medium text-white">
+              {current.caption || current.subtitle || 'Foto Laporan'}
+            </span>
+            {items.length > 1 ? (
+              <span className="ml-2 tabular-nums text-white/60">
+                {index + 1} / {items.length}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <a
+              href={src}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/10 hover:text-white"
+            >
+              Buka asli
+              <ArrowUpRight size={11} />
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup pratinjau"
+              className="grid h-7 w-7 place-items-center rounded-lg border border-white/15 text-white/80 hover:bg-white/10 hover:text-white"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative flex min-h-[240px] items-center justify-center bg-black/60 p-3 sm:p-4">
+          <img
+            src={src}
+            alt={current.caption || 'Foto kegiatan bimbel'}
+            className="max-h-[70dvh] max-w-full rounded-lg object-contain"
+          />
+
+          {items.length > 1 ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onChangeIndex((index - 1 + items.length) % items.length)}
+                aria-label="Foto sebelumnya"
+                className="absolute left-2.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/80"
+              >
+                <ChevronLeft size={18} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeIndex((index + 1) % items.length)}
+                aria-label="Foto berikutnya"
+                className="absolute right-2.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/80"
+              >
+                <ChevronRight size={18} />
+              </button>
+            </>
+          ) : null}
+        </div>
+
+        {current.subtitle || current.caption ? (
+          <div className="border-t border-white/10 px-4 py-2.5 text-[11.5px] text-white/75">
+            {current.caption ? <div className="font-medium text-white">{current.caption}</div> : null}
+            {current.subtitle ? <div className="text-white/65">{current.subtitle}</div> : null}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
   const detailQuery = useTumbuhUserDetail(user.id, true);
   const detail = detailQuery.data?.ok ? detailQuery.data.data : null;
   const error = detailQuery.data && !detailQuery.data.ok ? detailQuery.data.error.message : null;
   const demo = isDemoUser(user);
+  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; index: number } | null>(null);
+  const [failedPhotos, setFailedPhotos] = useState<Record<string, boolean>>({});
+
+  const recentPhotos: TumbuhPhotoSample[] = detail?.recentPhotos ?? [];
+  const openGalleryAt = (idx: number) => {
+    setLightbox({
+      index: idx,
+      items: recentPhotos.map((ph) => ({
+        id: ph.id,
+        storagePath: ph.storagePath,
+        caption: ph.caption,
+        subtitle: [
+          ph.reportTopic,
+          ph.reportDate ? formatShortDay(ph.reportDate) : formatDate(ph.createdAt),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      })),
+    });
+  };
 
   return (
     <div
@@ -1109,6 +1258,55 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
             </div>
           ) : null}
 
+          {recentPhotos.length > 0 ? (
+            <div className="overflow-hidden rounded-xl border border-line bg-surface">
+              <div className="flex items-center justify-between gap-2 border-b border-line/70 bg-surface2/40 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+                <span className="inline-flex items-center gap-1.5">
+                  <Camera size={12} />
+                  Galeri Foto Laporan ({recentPhotos.length}
+                  {detail.totalPhotos > recentPhotos.length ? ` dari ${detail.totalPhotos}` : ''})
+                </span>
+                <span className="normal-case tracking-normal text-[10.5px] font-normal">
+                  Ketuk foto untuk memperbesar
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 p-3 sm:grid-cols-4 md:grid-cols-6">
+                {recentPhotos.map((ph, idx) => (
+                  <button
+                    key={ph.id}
+                    type="button"
+                    onClick={() => openGalleryAt(idx)}
+                    title={ph.caption || ph.reportTopic || 'Lihat foto'}
+                    className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-surface2 text-left focus:outline-none focus:ring-2 focus:ring-accent/50"
+                  >
+                    {failedPhotos[ph.id] ? (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-1 p-2 text-center text-[10px] text-muted">
+                        <ImageIcon size={16} />
+                        <span>Tidak tersedia</span>
+                      </div>
+                    ) : (
+                      <img
+                        src={photoProxyUrl(ph.storagePath)}
+                        alt={ph.caption || ph.reportTopic || 'Foto kegiatan'}
+                        loading="lazy"
+                        onError={() => setFailedPhotos((prev) => ({ ...prev, [ph.id]: true }))}
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                    )}
+                    {ph.reportDate || ph.caption ? (
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-1.5 pb-1 pt-4 text-[10px] leading-tight text-white">
+                        <div className="truncate">
+                          {ph.caption || ph.reportTopic || formatShortDay(ph.reportDate)}
+                        </div>
+                      </div>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="overflow-hidden rounded-xl border border-line bg-surface">
             <div className="border-b border-line/70 bg-surface2/40 px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
               5 Sesi / Laporan Terbaru ({detail.recentReports.length})
@@ -1138,7 +1336,31 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
                       </div>
                       <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted">
                         <span>{formatRupiah(rep.sessionFee)}</span>
-                        {rep.photoCount > 0 ? (
+                        {rep.photos && rep.photos.length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setLightbox({
+                                index: 0,
+                                items: rep.photos!.map((p) => ({
+                                  id: p.id,
+                                  storagePath: p.storagePath,
+                                  caption: p.caption,
+                                  subtitle: [
+                                    rep.topic || rep.serviceName || 'Sesi belajar',
+                                    rep.reportDate
+                                      ? formatShortDay(rep.reportDate)
+                                      : formatDate(rep.createdAt),
+                                  ].join(' · '),
+                                })),
+                              })
+                            }
+                            className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-2 py-0.5 font-medium text-accent-ink hover:opacity-90"
+                          >
+                            <Camera size={11} />
+                            Lihat {rep.photos.length} foto
+                          </button>
+                        ) : rep.photoCount > 0 ? (
                           <span className="inline-flex items-center gap-1 text-ink">
                             <Camera size={11} />
                             {rep.photoCount} foto
@@ -1195,7 +1417,31 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
                             {formatRupiah(rep.sessionFee)}
                           </td>
                           <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">
-                            {rep.photoCount > 0 ? (
+                            {rep.photos && rep.photos.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLightbox({
+                                    index: 0,
+                                    items: rep.photos!.map((p) => ({
+                                      id: p.id,
+                                      storagePath: p.storagePath,
+                                      caption: p.caption,
+                                      subtitle: [
+                                        rep.topic || rep.serviceName || 'Sesi belajar',
+                                        rep.reportDate
+                                          ? formatShortDay(rep.reportDate)
+                                          : formatDate(rep.createdAt),
+                                      ].join(' · '),
+                                    })),
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent-ink hover:opacity-90"
+                              >
+                                <Camera size={11} />
+                                {rep.photos.length}
+                              </button>
+                            ) : rep.photoCount > 0 ? (
                               <span className="inline-flex items-center gap-1 text-ink">
                                 <Camera size={11} />
                                 {rep.photoCount}
@@ -1212,6 +1458,17 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
               </>
             )}
           </div>
+
+          {lightbox ? (
+            <PhotoLightbox
+              items={lightbox.items}
+              index={lightbox.index}
+              onChangeIndex={(next) =>
+                setLightbox((prev) => (prev ? { ...prev, index: next } : null))
+              }
+              onClose={() => setLightbox(null)}
+            />
+          ) : null}
         </>
       ) : null}
     </div>

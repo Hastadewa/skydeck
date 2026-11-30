@@ -49,6 +49,8 @@ import { createR2StateStore, type StateStore } from './state.js';
 
 const OPEN_API_PATHS = new Set(['/api/health', '/api/auth/login', '/api/auth/logout']);
 const SAFE_LOGO_PATH = /^logos\/[a-z0-9-]{1,64}\/[a-z0-9._-]{1,64}$/i;
+const SAFE_PHOTO_PATH =
+  /^(?:tutors\/[a-z0-9._-]{1,64}\/reports\/|[0-9a-f-]{36}\/(?:reports\/)?)[a-z0-9._/-]{1,160}\.(?:webp|png|jpe?g|gif|avif)$/i;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const R2_FREE_QUOTA_BYTES = 10 * 1024 * 1024 * 1024;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -727,6 +729,34 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
     const upstream = await fetchFn(url.toString(), { headers, signal: AbortSignal.timeout(8_000) });
     if (!upstream.ok) {
       return c.json({ ok: false, error: { code: 'not_found', message: 'Logo tidak ditemukan' } }, 404);
+    }
+    return new Response(upstream.body, {
+      status: 200,
+      headers: {
+        'content-type': upstream.headers.get('content-type') || 'image/webp',
+        'cache-control': 'private, max-age=3600',
+      },
+    });
+  });
+
+  app.get('/api/platforms/tumbuh/photo', async (c) => {
+    const rawPath = (c.req.query('path') ?? '').trim();
+    if (!SAFE_PHOTO_PATH.test(rawPath) || rawPath.includes('..')) {
+      return c.json({ ok: false, error: { code: 'bad_request', message: 'Path foto tidak valid' } }, 400);
+    }
+    const config = await loadRuntimeConfig(c.env, getState(c.env));
+    const accountId = config.r2AccountId?.trim() ?? '';
+    const accessKeyId = config.r2AccessKeyId?.trim() ?? '';
+    const secretAccessKey = config.r2SecretAccessKey?.trim() ?? '';
+    if (!accountId || !accessKeyId || !secretAccessKey) {
+      return c.json({ ok: false, error: { code: 'not_found', message: 'R2 belum dikonfigurasi' } }, 404);
+    }
+
+    const url = new URL(`https://${accountId}.r2.cloudflarestorage.com/tumbuh/${rawPath}`);
+    const headers = signS3GetHeaders({ url, accessKeyId, secretAccessKey, region: 'auto' });
+    const upstream = await fetchFn(url.toString(), { headers, signal: AbortSignal.timeout(10_000) });
+    if (!upstream.ok) {
+      return c.json({ ok: false, error: { code: 'not_found', message: 'Foto tidak ditemukan' } }, 404);
     }
     return new Response(upstream.body, {
       status: 200,

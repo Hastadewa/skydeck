@@ -287,6 +287,16 @@ export interface TumbuhActivityEvent {
   occurredAt: string;
 }
 
+export interface TumbuhPhotoSample {
+  id: string;
+  reportId: string;
+  storagePath: string;
+  caption: string;
+  reportTopic: string;
+  reportDate: string;
+  createdAt: string;
+}
+
 export interface TumbuhReportSample {
   id: string;
   reportDate: string;
@@ -297,6 +307,7 @@ export interface TumbuhReportSample {
   teacherName: string;
   sessionFee: number | null;
   photoCount: number;
+  photos?: Array<{ id: string; storagePath: string; caption: string }>;
   createdAt: string;
 }
 
@@ -310,6 +321,7 @@ export interface TumbuhUserDetail {
   services: Array<{ name: string; format: string }>;
   teachers: string[];
   recentReports: TumbuhReportSample[];
+  recentPhotos?: TumbuhPhotoSample[];
 }
 
 export interface TumbuhOverview {

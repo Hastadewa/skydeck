@@ -164,6 +164,20 @@ describe('/api/platforms/tumbuh', () => {
     expect(ok.headers['content-type']).toBe('image/png');
     expect(ok.headers['cache-control']).toBe('private, max-age=3600');
     expect(ok.rawPayload.length).toBe(4);
+
+    const photoOk = await directApp.inject({
+      method: 'GET',
+      url: '/api/platforms/tumbuh/photo?path=tutors/sari/reports/rep-1/photo-1.webp',
+    });
+    expect(photoOk.statusCode).toBe(200);
+    expect(photoOk.headers['cache-control']).toBe('private, max-age=3600');
+
+    const photoBad = await directApp.inject({
+      method: 'GET',
+      url: '/api/platforms/tumbuh/photo?path=tutors/sari/../secret.webp',
+    });
+    expect(photoBad.statusCode).toBe(400);
+
     await directApp.close();
   });
 

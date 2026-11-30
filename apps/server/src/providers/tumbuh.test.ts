@@ -286,6 +286,20 @@ describe('createTumbuhService', () => {
             teacher_name: 'Bu Ani',
             session_fee: 75000,
             photo_count: 2,
+            photos: [
+              { id: 'ph-1', storage_path: 'tutors/sari/reports/rep-1/p1.webp', caption: 'Belajar' },
+            ],
+            created_at: '2026-11-26 10:00:00+00',
+          },
+        ],
+        recent_photos: [
+          {
+            id: 'ph-1',
+            report_id: 'rep-1',
+            storage_path: 'tutors/sari/reports/rep-1/p1.webp',
+            caption: 'Belajar',
+            report_topic: 'Membaca suku kata',
+            report_date: '2026-11-26',
             created_at: '2026-11-26 10:00:00+00',
           },
         ],
@@ -302,6 +316,10 @@ describe('createTumbuhService', () => {
     expect(detail.totalSessionFee).toBe(450000);
     expect(detail.services).toEqual([{ name: 'Calistung', format: 'indicator' }]);
     expect(detail.recentReports[0]?.topic).toBe('Membaca suku kata');
+    expect(detail.recentReports[0]?.photos?.[0]?.storagePath).toBe(
+      'tutors/sari/reports/rep-1/p1.webp',
+    );
+    expect(detail.recentPhotos?.[0]?.caption).toBe('Belajar');
 
     await expect(service.userDetail!('bukan-uuid')).rejects.toMatchObject({ code: 'bad_request' });
   });
