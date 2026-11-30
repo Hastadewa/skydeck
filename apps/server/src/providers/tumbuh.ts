@@ -428,7 +428,7 @@ SELECT
                 'id', rp.id::text,
                 'storage_path', rp.storage_path,
                 'caption', coalesce(rp.caption, '')
-              ) ORDER BY rp.sort_order, rp.created_at
+              ) ORDER BY rp.sort_order, rp.id
             ),
             '[]'::json
           )
@@ -452,11 +452,11 @@ SELECT
         coalesce(rp.caption, '') AS caption,
         coalesce(r.topic, r.service_name, '') AS report_topic,
         coalesce(r.report_date::text, '') AS report_date,
-        rp.created_at::text AS created_at
+        coalesce(r.created_at::text, '') AS created_at
       FROM public.report_photos rp
       LEFT JOIN public.daily_reports r ON r.id = rp.report_id
       WHERE rp.tutor_id = '${userId}'::uuid
-      ORDER BY rp.created_at DESC
+      ORDER BY r.created_at DESC NULLS LAST, rp.sort_order ASC
       LIMIT 12
     ) ph
   ) AS recent_photos;
