@@ -114,5 +114,52 @@ describe('Control Tower Cloudflare Worker', () => {
     };
     expect(envBody.data.entries.find((e) => e.key === 'R2_BUCKET')?.value).toBe('*');
     expect(envBody.data.entries.find((e) => e.key === 'CACHE_TTL_MS')?.value).toBe('600000');
+
+    const uid = '4494788a-23b7-43e7-8ae2-c412196c6f63';
+    const crmBad = await app.request(
+      '/api/platforms/tumbuh/crm/invalid-id',
+      {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({ status: 'to_contact', note: 'tes' }),
+      },
+      env,
+    );
+    expect(crmBad.status).toBe(400);
+
+    const crmPut = await app.request(
+      `/api/platforms/tumbuh/crm/${uid}`,
+      {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({ status: 'contacted', note: 'Sudah WA pagi ini' }),
+      },
+      env,
+    );
+    expect(crmPut.status).toBe(200);
+
+    const crmGet = await app.request('/api/platforms/tumbuh/crm', { headers: authHeaders }, env);
+    expect(crmGet.status).toBe(200);
+    const crmBody = (await crmGet.json()) as {
+      data: Record<string, { status: string; note: string }>;
+    };
+    expect(crmBody.data[uid]).toMatchObject({
+      status: 'contacted',
+      note: 'Sudah WA pagi ini',
+    });
+
+    const crmReset = await app.request(
+      `/api/platforms/tumbuh/crm/${uid}`,
+      {
+        method: 'PUT',
+        headers: authHeaders,
+        body: JSON.stringify({ status: 'none', note: '' }),
+      },
+      env,
+    );
+    expect(crmReset.status).toBe(200);
+
+    const crmAfter = await app.request('/api/platforms/tumbuh/crm', { headers: authHeaders }, env);
+    expect(((await crmAfter.json()) as { data: Record<string, unknown> }).data).toEqual({});
   });
 });

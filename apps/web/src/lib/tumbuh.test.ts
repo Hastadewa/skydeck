@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { TumbuhUserRow } from '@skydeck/shared';
+import type { TumbuhCrmMap, TumbuhUserRow } from '@skydeck/shared';
 import {
   activityBucket,
+  crmStatusMeta,
   filterTumbuhUsers,
   formatDateTime,
   formatRupiah,
   formatThreadsUrl,
   formatWhatsappUrl,
   groupActivityEvents,
+  isChurnRiskUser,
   isDemoUser,
 } from './tumbuh.js';
 
@@ -162,5 +164,66 @@ describe('formatWhatsappUrl & formatThreadsUrl', () => {
       'https://www.threads.com/@tumbuh.id',
     );
     expect(formatThreadsUrl('   ')).toBeNull();
+  });
+});
+
+describe('isChurnRiskUser, crmStatusMeta & filter churn/followup', () => {
+  it('mendeteksi akun real berisiko churn (>=3 laporan & >7 hari pasif) dan mengecualikan demo', () => {
+    const churnUser: TumbuhUserRow = {
+      id: 'u-churn',
+      username: 'sari',
+      displayName: 'Sari',
+      tutoringName: 'Bimbel Sari',
+      hasProfile: true,
+      studentCount: 4,
+      reportCount: 5,
+      createdAt: '2026-10-01T00:00:00.000Z',
+      lastSignInAt: '2026-11-10T00:00:00.000Z',
+      lastReportAt: '2026-11-10T00:00:00.000Z',
+      lastUsedAt: '2026-11-10T00:00:00.000Z',
+    };
+    const activePowerUser: TumbuhUserRow = {
+      ...churnUser,
+      id: 'u-active',
+      username: 'dewi',
+      lastUsedAt: '2026-11-24T00:00:00.000Z',
+    };
+    const oldDemoUser: TumbuhUserRow = {
+      ...churnUser,
+      id: 'u-demo',
+      username: 'rina',
+      isDemo: true,
+    };
+
+    expect(isChurnRiskUser(churnUser, now)).toBe(true);
+    expect(isChurnRiskUser(activePowerUser, now)).toBe(false);
+    expect(isChurnRiskUser(oldDemoUser, now)).toBe(false);
+
+    const crmMap: TumbuhCrmMap = {
+      'u-churn': {
+        userId: 'u-churn',
+        status: 'to_contact',
+        note: 'Follow-up minggu ini',
+        updatedAt: now.toISOString(),
+      },
+      'u-active': {
+        userId: 'u-active',
+        status: 'power_user',
+        note: 'Super aktif',
+        updatedAt: now.toISOString(),
+      },
+    };
+
+    const pool = [churnUser, activePowerUser, oldDemoUser];
+    expect(filterTumbuhUsers(pool, 'churn', now, crmMap).map((u) => u.username)).toEqual(['sari']);
+    expect(filterTumbuhUsers(pool, 'followup', now, crmMap).map((u) => u.username)).toEqual([
+      'sari',
+    ]);
+
+    expect(crmStatusMeta('to_contact')?.label).toBe('Perlu di-WA');
+    expect(crmStatusMeta('needs_help')?.label).toBe('Perlu bantuan');
+    expect(crmStatusMeta('contacted')?.label).toBe('Sudah di-WA');
+    expect(crmStatusMeta('power_user')?.label).toBe('Power User');
+    expect(crmStatusMeta('none')).toBeNull();
   });
 });

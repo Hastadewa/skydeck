@@ -34,6 +34,7 @@ import { createSystemSampler, type SystemSampler } from './system/sampler.js';
 import { createUsageService, type UsageService } from './usage/index.js';
 import { createStorageService, type StorageService } from './storage/index.js';
 import { createTumbuhService, type TumbuhService } from './providers/tumbuh.js';
+import type { TumbuhCrmStore } from './providers/tumbuh-crm.js';
 
 export interface BuildAppOptions {
   config: Config;
@@ -49,6 +50,7 @@ export interface BuildAppOptions {
   system?: SystemSampler;
   usage?: UsageService;
   tumbuh?: TumbuhService;
+  tumbuhCrm?: TumbuhCrmStore;
   envFile?: string;
   webDist?: string;
 }
@@ -122,7 +124,12 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerUsage(app, { config, cache, usage });
 
   const tumbuh = opts.tumbuh ?? createTumbuhService(config);
-  registerTumbuh(app, { config, cache, tumbuh });
+  registerTumbuh(app, {
+    config,
+    cache,
+    tumbuh,
+    ...(opts.tumbuhCrm ? { crmStore: opts.tumbuhCrm } : {}),
+  });
   registerCustomPlatforms(app, { file: config.platformsFile || './platforms.json' });
 
   const storage = opts.storage ?? createStorageService(config, { accounts });

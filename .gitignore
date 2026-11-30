@@ -6,6 +6,7 @@ accounts.json
 monitors.json
 platforms.json
 storage.json
+tumbuh-crm.json
 usage-limits.json
 *.log
 .DS_Store

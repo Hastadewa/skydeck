@@ -15,6 +15,9 @@ import type {
   SupabaseProjectDetail,
   SupabaseProjectRow,
   SystemMetrics,
+  TumbuhCrmMap,
+  TumbuhCrmRecord,
+  TumbuhCrmStatus,
   TumbuhOverview,
   TumbuhUserDetail,
   UsageReport,
@@ -39,6 +42,11 @@ const ENDPOINTS = {
   domains: { key: 'domains', path: '/api/domains', staleTime: THIRTY_MINUTES_MS },
   usage: { key: 'usage', path: '/api/usage', staleTime: THIRTY_MINUTES_MS },
   tumbuh: { key: 'platforms/tumbuh', path: '/api/platforms/tumbuh', staleTime: FIVE_MINUTES_MS },
+  tumbuhCrm: {
+    key: 'platforms/tumbuh/crm',
+    path: '/api/platforms/tumbuh/crm',
+    staleTime: 15 * 60_000,
+  },
   accounts: { key: 'accounts', path: '/api/accounts', staleTime: FIVE_MINUTES_MS },
   monitors: { key: 'monitors', path: '/api/monitors', staleTime: FIVE_MINUTES_MS },
   env: { key: 'env', path: '/api/env', staleTime: FIVE_MINUTES_MS },
@@ -139,6 +147,44 @@ export const useDomains = () => shape<DomainRow[]>(ENDPOINTS.domains, useApi(END
 export const useUsage = () => shape<UsageReport>(ENDPOINTS.usage, useApi(ENDPOINTS.usage));
 export const useTumbuh = (enabled = true) =>
   shape<TumbuhOverview>(ENDPOINTS.tumbuh, useApi(ENDPOINTS.tumbuh, enabled));
+
+export const useTumbuhCrm = (enabled = true) =>
+  shape<TumbuhCrmMap>(ENDPOINTS.tumbuhCrm, useApi(ENDPOINTS.tumbuhCrm, enabled));
+
+export function useSaveTumbuhCrm() {
+  return useMutation({
+    mutationFn: ({
+      userId,
+      status,
+      note,
+    }: {
+      userId: string;
+      status: TumbuhCrmStatus;
+      note: string;
+    }) =>
+      mutateApi<TumbuhCrmRecord | { deleted: true; userId: string }>(
+        `/api/platforms/tumbuh/crm/${encodeURIComponent(userId)}`,
+        { method: 'PUT', body: { status, note } },
+      ),
+    onSuccess: (res, vars) => {
+      if (!res.ok) return;
+      const prev = queryClient.getQueryData<ApiResponse<TumbuhCrmMap>>([ENDPOINTS.tumbuhCrm.key]);
+      const base: TumbuhCrmMap = prev?.ok ? { ...prev.data } : {};
+      if ('deleted' in res.data && res.data.deleted) {
+        delete base[vars.userId];
+      } else {
+        base[vars.userId] = res.data as TumbuhCrmRecord;
+      }
+      const nextRes: ApiResponse<TumbuhCrmMap> = {
+        ok: true,
+        data: base,
+        fetchedAt: res.fetchedAt,
+      };
+      queryClient.setQueryData([ENDPOINTS.tumbuhCrm.key], nextRes);
+      writeBrowserCache(ENDPOINTS.tumbuhCrm.key, nextRes);
+    },
+  });
+}
 
 export function useTumbuhUserDetail(userId: string, enabled: boolean): ApiQuery<TumbuhUserDetail> {
   const endpoint: ApiEndpointConfig = {

@@ -26,6 +26,11 @@ import { getCloudflareInventory } from '../../server/src/providers/cloudflare.js
 import { parseRdap } from '../../server/src/providers/domains/rdap.js';
 import { createSupabaseDetailService, getSupabaseProjects } from '../../server/src/providers/supabase.js';
 import { createTumbuhService, parsePgTimestamp } from '../../server/src/providers/tumbuh.js';
+import {
+  applyTumbuhCrmUpdate,
+  sanitizeTumbuhCrmMap,
+  tumbuhCrmUpsertSchema,
+} from '../../server/src/providers/tumbuh-crm.js';
 import { getVercelProjects } from '../../server/src/providers/vercel.js';
 import {
   inspectS3Bucket,
@@ -709,6 +714,47 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
     return cachedJson(c, `platform:tumbuh:user:${userId}`, config.tumbuhCacheTtlMs, () =>
       svc.userDetail!(userId),
     );
+  });
+
+  app.get('/api/platforms/tumbuh/crm', async (c) => {
+    c.header('cache-control', 'no-store');
+    const state = getState(c.env);
+    const raw = await state.getJson<unknown>('state/tumbuh-crm.json', {});
+    return c.json({
+      ok: true,
+      data: sanitizeTumbuhCrmMap(raw),
+      fetchedAt: new Date().toISOString(),
+    });
+  });
+
+  app.put('/api/platforms/tumbuh/crm/:userId', async (c) => {
+    c.header('cache-control', 'no-store');
+    const userId = c.req.param('userId').trim();
+    if (!UUID_REGEX.test(userId)) {
+      return c.json({ ok: false, error: { code: 'bad_request', message: 'ID user tidak valid' } }, 400);
+    }
+    const parsed = tumbuhCrmUpsertSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Data CRM tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    const state = getState(c.env);
+    const current = sanitizeTumbuhCrmMap(await state.getJson<unknown>('state/tumbuh-crm.json', {}));
+    const { next, record } = applyTumbuhCrmUpdate(current, userId, parsed.data);
+    await state.putJson('state/tumbuh-crm.json', next);
+    return c.json({
+      ok: true,
+      data: record ?? { deleted: true, userId },
+      fetchedAt: new Date().toISOString(),
+    });
   });
 
   app.get('/api/platforms/tumbuh/logo', async (c) => {

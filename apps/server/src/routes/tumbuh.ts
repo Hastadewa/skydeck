@@ -3,6 +3,11 @@ import { cached, isForce } from './helpers.js';
 import type { Config } from '../env.js';
 import type { TtlCache } from '../cache.js';
 import type { TumbuhService } from '../providers/tumbuh.js';
+import {
+  createTumbuhCrmStore,
+  tumbuhCrmUpsertSchema,
+  type TumbuhCrmStore,
+} from '../providers/tumbuh-crm.js';
 import { signS3GetHeaders } from '../storage/s3.js';
 
 const SAFE_LOGO_PATH = /^logos\/[a-z0-9-]{1,64}\/[a-z0-9._-]{1,64}$/i;
@@ -16,14 +21,17 @@ export function registerTumbuh(
     config,
     cache,
     tumbuh,
+    crmStore,
     fetchFn = fetch,
   }: {
     config: Config;
     cache: TtlCache;
     tumbuh: TumbuhService;
+    crmStore?: TumbuhCrmStore;
     fetchFn?: typeof fetch;
   },
 ): void {
+  const crm = crmStore ?? createTumbuhCrmStore(config.tumbuhCrmFile || './tumbuh-crm.json');
   app.get('/api/platforms/tumbuh', async (request, reply) => {
     reply.header('cache-control', 'no-store');
 
@@ -59,6 +67,41 @@ export function registerTumbuh(
       force: isForce(app, request.query),
       load: () => tumbuh.userDetail!(userId),
     });
+  });
+
+  app.get('/api/platforms/tumbuh/crm', async (_request, reply) => {
+    reply.header('cache-control', 'no-store');
+    const data = await crm.list();
+    return { ok: true, data, fetchedAt: new Date().toISOString() };
+  });
+
+  app.put('/api/platforms/tumbuh/crm/:userId', async (request, reply) => {
+    reply.header('cache-control', 'no-store');
+    const userId = ((request.params as { userId?: string }).userId ?? '').trim();
+    if (!UUID_REGEX.test(userId)) {
+      return reply.status(400).send({
+        ok: false,
+        error: { code: 'bad_request', message: 'ID user tidak valid' },
+      });
+    }
+
+    const parsed = tumbuhCrmUpsertSchema.safeParse(request.body ?? {});
+    if (!parsed.success) {
+      return reply.status(400).send({
+        ok: false,
+        error: {
+          code: 'bad_request',
+          message: parsed.error.issues[0]?.message ?? 'Data CRM tidak valid',
+        },
+      });
+    }
+
+    const record = await crm.upsert(userId, parsed.data);
+    return {
+      ok: true,
+      data: record ?? { deleted: true, userId },
+      fetchedAt: new Date().toISOString(),
+    };
   });
 
   app.get('/api/platforms/tumbuh/logo', async (request, reply) => {

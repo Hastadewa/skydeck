@@ -14,7 +14,7 @@ export function RootLayout(): ReactNode {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Appbar />
-        <main className="flex-1 px-3 py-3.5 sm:py-4 md:px-5 md:py-5">
+        <main className="flex-1 px-3 py-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4 sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:px-5 md:py-5">
           <Outlet />
         </main>
       </div>

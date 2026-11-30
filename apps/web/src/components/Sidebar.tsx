@@ -139,7 +139,7 @@ export function Sidebar(): ReactNode {
         </nav>
 
         <div
-          className={`flex items-center gap-2 border-t border-line px-3 py-3 text-[11.5px] text-muted ${
+          className={`flex items-center gap-2 border-t border-line px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] text-[11.5px] text-muted ${
             collapsed ? 'md:justify-center' : 'justify-between'
           }`}
         >

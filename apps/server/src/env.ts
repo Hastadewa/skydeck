@@ -39,6 +39,7 @@ export interface Config {
   monitorsFile?: string;
   platformsFile?: string;
   storageFile?: string;
+  tumbuhCrmFile?: string;
   tumbuhSupabaseRef?: string;
   tumbuhCacheTtlMs?: number;
   authUsername: string;
@@ -87,6 +88,7 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
     monitorsFile: raw.MONITORS_FILE || './monitors.json',
     platformsFile: raw.PLATFORMS_FILE || './platforms.json',
     storageFile: raw.STORAGE_FILE || './storage.json',
+    tumbuhCrmFile: raw.TUMBUH_CRM_FILE || './tumbuh-crm.json',
     ...(raw.TUMBUH_SUPABASE_REF?.trim()
       ? { tumbuhSupabaseRef: raw.TUMBUH_SUPABASE_REF.trim() }
       : {}),

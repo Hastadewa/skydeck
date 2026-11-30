@@ -1,7 +1,21 @@
-import type { TumbuhActivityEvent, TumbuhUserRow } from '@skydeck/shared';
+import type {
+  TumbuhActivityEvent,
+  TumbuhCrmMap,
+  TumbuhCrmStatus,
+  TumbuhUserRow,
+} from '@skydeck/shared';
 
 export type ActivityBucket = '24h' | '7d' | '30d' | 'inactive';
-export type TumbuhFilter = 'all' | '24h' | '7d' | 'reports' | 'logo' | 'feedback' | 'stuck';
+export type TumbuhFilter =
+  | 'all'
+  | '24h'
+  | '7d'
+  | 'reports'
+  | 'logo'
+  | 'feedback'
+  | 'stuck'
+  | 'churn'
+  | 'followup';
 
 export interface GroupedActivityEvent {
   id: string;
@@ -18,6 +32,52 @@ const BURST_WINDOW_MS = 30 * 60 * 1000;
 
 export function isDemoUser(user: Pick<TumbuhUserRow, 'username' | 'isDemo'>): boolean {
   return Boolean(user.isDemo || user.username.trim().toLowerCase() === 'rina');
+}
+
+export function isChurnRiskUser(
+  user: Pick<TumbuhUserRow, 'username' | 'isDemo' | 'reportCount' | 'lastUsedAt'>,
+  now: Date = new Date(),
+): boolean {
+  if (isDemoUser(user)) return false;
+  if (user.reportCount < 3) return false;
+  if (!user.lastUsedAt) return true;
+  const ms = Date.parse(user.lastUsedAt);
+  if (!Number.isFinite(ms)) return true;
+  return now.getTime() - ms > 7 * DAY_MS;
+}
+
+export function crmStatusMeta(status: TumbuhCrmStatus | undefined): {
+  label: string;
+  className: string;
+} | null {
+  switch (status) {
+    case 'to_contact':
+      return {
+        label: 'Perlu di-WA',
+        className: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-500/30',
+      };
+    case 'needs_help':
+      return {
+        label: 'Perlu bantuan',
+        className: 'bg-err/12 text-err border border-err/30',
+      };
+    case 'contacted':
+      return {
+        label: 'Sudah di-WA',
+        className: 'bg-accent-soft text-accent-ink border border-accent/25',
+      };
+    case 'power_user':
+      return {
+        label: 'Power User',
+        className: 'bg-ok/12 text-ok border border-ok/30',
+      };
+    default:
+      return null;
+  }
+}
+
+export function isFollowUpCrmStatus(status: TumbuhCrmStatus | undefined): boolean {
+  return status === 'to_contact' || status === 'needs_help';
 }
 
 export function groupActivityEvents(
@@ -177,12 +237,17 @@ export function filterTumbuhUsers(
   users: TumbuhUserRow[],
   filter: TumbuhFilter,
   now: Date = new Date(),
+  crmMap: TumbuhCrmMap = {},
 ): TumbuhUserRow[] {
   if (filter === 'all') return users;
   if (filter === 'reports') return users.filter((user) => user.reportCount > 0);
   if (filter === 'logo') return users.filter((user) => Boolean(user.logoPath));
   if (filter === 'feedback') return users.filter((user) => user.feedbackStatus === 'submitted');
   if (filter === 'stuck') return users.filter((user) => !user.hasProfile || user.studentCount === 0);
+  if (filter === 'churn') return users.filter((user) => isChurnRiskUser(user, now));
+  if (filter === 'followup') {
+    return users.filter((user) => isFollowUpCrmStatus(crmMap[user.id]?.status));
+  }
   if (filter === '24h') return users.filter((user) => activityBucket(user.lastUsedAt, now) === '24h');
   return users.filter((user) => {
     const bucket = activityBucket(user.lastUsedAt, now);

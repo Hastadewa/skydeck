@@ -2,10 +2,12 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { Link } from '@tanstack/react-router';
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
   Banknote,
   Camera,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -17,6 +19,7 @@ import {
   MapPin,
   MessageCircle,
   MessageSquareHeart,
+  NotebookPen,
   PenTool,
   RefreshCw,
   UserPlus,
@@ -25,6 +28,8 @@ import {
 } from 'lucide-react';
 import type {
   TumbuhActivityEvent,
+  TumbuhCrmRecord,
+  TumbuhCrmStatus,
   TumbuhDailyPoint,
   TumbuhFeedbackItem,
   TumbuhFeedbackMood,
@@ -33,7 +38,12 @@ import type {
   TumbuhPhotoSample,
   TumbuhUserRow,
 } from '@skydeck/shared';
-import { useTumbuh, useTumbuhUserDetail } from '../api/queries.js';
+import {
+  useSaveTumbuhCrm,
+  useTumbuh,
+  useTumbuhCrm,
+  useTumbuhUserDetail,
+} from '../api/queries.js';
 import { PageHeader } from '../components/PageHeader.js';
 import {
   CardRowsShimmer,
@@ -48,6 +58,7 @@ import { formatDate, timeAgo } from '../lib/format.js';
 import {
   activityBucket,
   activityMeta,
+  crmStatusMeta,
   filterTumbuhUsers,
   formatDateTime,
   formatRupiah,
@@ -55,7 +66,9 @@ import {
   formatThreadsUrl,
   formatWhatsappUrl,
   groupActivityEvents,
+  isChurnRiskUser,
   isDemoUser,
+  isFollowUpCrmStatus,
   type TumbuhFilter,
 } from '../lib/tumbuh.js';
 import { useUi } from '../lib/ui.js';
@@ -138,18 +151,27 @@ function KpiCard({
   label,
   value,
   hint,
+  delta,
 }: {
   label: string;
   value: ReactNode;
   hint: string;
+  delta?: string;
 }): ReactNode {
   return (
     <div className="card px-3.5 py-3 sm:px-4 sm:py-3.5">
       <div className="text-[11px] uppercase tracking-[0.04em] text-muted sm:text-[11.5px]">
         {label}
       </div>
-      <div className="mt-1.5 text-[22px] font-semibold leading-none tabular-nums sm:text-[24px]">
-        {value}
+      <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
+        <span className="text-[22px] font-semibold leading-none tabular-nums sm:text-[24px]">
+          {value}
+        </span>
+        {delta ? (
+          <span className="inline-flex items-center rounded-full border border-ok/30 bg-ok/10 px-2 py-0.5 text-[10.5px] font-medium tabular-nums text-ok">
+            {delta}
+          </span>
+        ) : null}
       </div>
       <div className="mt-1.5 text-[11px] leading-snug text-muted sm:text-[11.5px]">{hint}</div>
     </div>
@@ -204,6 +226,173 @@ function DemoBadge(): ReactNode {
       <FlaskConical size={10} />
       Akun Demo
     </span>
+  );
+}
+
+function ChurnRiskBadge(): ReactNode {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-err/35 bg-err/10 px-2 py-0.5 text-[10px] font-semibold text-err">
+      <AlertTriangle size={10} />
+      Berisiko churn
+    </span>
+  );
+}
+
+const CRM_STATUS_OPTIONS: Array<{ id: TumbuhCrmStatus; label: string }> = [
+  { id: 'none', label: 'Normal' },
+  { id: 'to_contact', label: 'Perlu di-WA' },
+  { id: 'contacted', label: 'Sudah di-WA' },
+  { id: 'power_user', label: 'Power User' },
+  { id: 'needs_help', label: 'Perlu bantuan' },
+];
+
+function FounderCrmBox({
+  user,
+  crmRecord,
+  feedback,
+}: {
+  user: TumbuhUserRow;
+  crmRecord?: TumbuhCrmRecord;
+  feedback?: TumbuhFeedbackItem;
+}): ReactNode {
+  const saveCrm = useSaveTumbuhCrm();
+  const [status, setStatus] = useState<TumbuhCrmStatus>(crmRecord?.status ?? 'none');
+  const [note, setNote] = useState(crmRecord?.note ?? '');
+  const [savedFlag, setSavedFlag] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setStatus(crmRecord?.status ?? 'none');
+    setNote(crmRecord?.note ?? '');
+  }, [crmRecord?.status, crmRecord?.note, user.id]);
+
+  const dirty = status !== (crmRecord?.status ?? 'none') || note.trim() !== (crmRecord?.note ?? '');
+  const waUrl = formatWhatsappUrl(feedback?.phone);
+  const threadsUrl = formatThreadsUrl(feedback?.threadsHandle);
+
+  const handleSave = () => {
+    setErrorMsg(null);
+    setSavedFlag(false);
+    saveCrm.mutate(
+      { userId: user.id, status, note: note.trim() },
+      {
+        onSuccess: (res) => {
+          if (!res.ok) {
+            setErrorMsg(res.error.message);
+            return;
+          }
+          setSavedFlag(true);
+          window.setTimeout(() => setSavedFlag(false), 2500);
+        },
+        onError: () => {
+          setErrorMsg('Gagal menyimpan catatan CRM');
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-line bg-surface p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
+          <NotebookPen size={12} className="text-accent" />
+          <span>CRM & Catatan Founder</span>
+        </div>
+        {crmRecord?.updatedAt ? (
+          <span className="text-[10.5px] text-muted">
+            Diperbarui {timeAgo(crmRecord.updatedAt)}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {CRM_STATUS_OPTIONS.map((opt) => {
+          const active = status === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => {
+                setStatus(opt.id);
+                setSavedFlag(false);
+              }}
+              className={`rounded-lg border px-2.5 py-1 text-[11.5px] transition-colors ${
+                active
+                  ? 'border-accent/50 bg-accent-soft font-medium text-accent-ink'
+                  : 'border-line bg-surface2/40 text-muted hover:text-ink'
+              }`}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          type="text"
+          value={note}
+          maxLength={400}
+          onChange={(e) => {
+            setNote(e.target.value);
+            setSavedFlag(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && dirty && !saveCrm.isPending) {
+              e.preventDefault();
+              handleSave();
+            }
+          }}
+          placeholder="Catatan founder (mis. minta export rekap PDF bulanan, follow-up minggu depan…)"
+          className="min-w-0 flex-1 rounded-lg border border-line bg-surface2/30 px-2.5 py-1.5 text-[12px] text-ink placeholder:text-muted/70 focus:border-accent/50 focus:outline-none"
+        />
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {waUrl ? (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-ok/40 bg-ok/10 px-2.5 py-1.5 text-[11.5px] font-medium text-ok hover:opacity-90"
+            >
+              <MessageCircle size={12} />
+              Chat WA
+              <ArrowUpRight size={11} />
+            </a>
+          ) : null}
+
+          {threadsUrl ? (
+            <a
+              href={threadsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11.5px] text-ink hover:border-accent/40 hover:text-accent"
+            >
+              Threads
+              <ArrowUpRight size={11} />
+            </a>
+          ) : null}
+
+          <button
+            type="button"
+            disabled={!dirty || saveCrm.isPending}
+            onClick={handleSave}
+            className="inline-flex items-center gap-1 rounded-lg bg-accent px-3 py-1.5 text-[11.5px] font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {saveCrm.isPending ? 'Menyimpan…' : 'Simpan'}
+          </button>
+        </div>
+      </div>
+
+      {savedFlag ? (
+        <div className="inline-flex items-center gap-1 text-[11px] font-medium text-ok">
+          <Check size={12} />
+          Tersimpan ke Control Tower
+        </div>
+      ) : null}
+
+      {errorMsg ? <div className="text-[11px] text-err">{errorMsg}</div> : null}
+    </div>
   );
 }
 
@@ -1238,11 +1427,20 @@ function PhotoLightbox({
   );
 }
 
-function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
+function BimbelDetailPanel({
+  user,
+  crmRecord,
+  feedback,
+}: {
+  user: TumbuhUserRow;
+  crmRecord?: TumbuhCrmRecord;
+  feedback?: TumbuhFeedbackItem;
+}): ReactNode {
   const detailQuery = useTumbuhUserDetail(user.id, true);
   const detail = detailQuery.data?.ok ? detailQuery.data.data : null;
   const error = detailQuery.data && !detailQuery.data.ok ? detailQuery.data.error.message : null;
   const demo = isDemoUser(user);
+  const churnRisk = isChurnRiskUser(user);
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; index: number } | null>(null);
   const [showAllPhotos, setShowAllPhotos] = useState(false);
 
@@ -1282,6 +1480,16 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
           </span>
         </div>
       ) : null}
+      {churnRisk ? (
+        <div className="flex items-start gap-2 rounded-lg border border-err/35 bg-err/8 px-3 py-2 text-[11.5px] text-err">
+          <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+          <span>
+            <strong>Berisiko churn</strong> — bimbel ini sudah mencatat {user.reportCount} laporan,
+            namun belum terlihat aktif lagi lebih dari 7 hari. Cek catatan atau hubungi lewat WA.
+          </span>
+        </div>
+      ) : null}
+      {!demo ? <FounderCrmBox user={user} crmRecord={crmRecord} feedback={feedback} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-[11.5px] text-muted">
           {user.lastSignInAt
@@ -1581,6 +1789,7 @@ function BimbelDetailPanel({ user }: { user: TumbuhUserRow }): ReactNode {
 export function TumbuhPage(): ReactNode {
   const { search } = useUi();
   const query = useTumbuh();
+  const crmQuery = useTumbuhCrm();
   const [filter, setFilter] = useState<TumbuhFilter>('all');
   const [sortBy, setSortBy] = useState<SortKey>('lastUsed');
   const [showDemo, setShowDemo] = useState(true);
@@ -1589,6 +1798,17 @@ export function TumbuhPage(): ReactNode {
 
   const error = query.data && !query.data.ok ? query.data.error.message : null;
   const overview = query.data?.ok ? query.data.data : null;
+  const crmMap = useMemo(
+    () => (crmQuery.data?.ok ? crmQuery.data.data : {}),
+    [crmQuery.data],
+  );
+  const feedbackByUserId = useMemo(() => {
+    const map = new Map<string, TumbuhFeedbackItem>();
+    for (const fb of overview?.feedbacks ?? []) {
+      map.set(fb.tutorId, fb);
+    }
+    return map;
+  }, [overview?.feedbacks]);
   const users = overview?.users ?? [];
   const realUsers = useMemo(() => users.filter((u) => !isDemoUser(u)), [users]);
   const demoUsersCount = overview?.summary.demoUsers ?? users.length - realUsers.length;
@@ -1604,14 +1824,25 @@ export function TumbuhPage(): ReactNode {
     () => realUsers.filter((u) => !u.hasProfile || u.studentCount === 0).length,
     [realUsers],
   );
+  const churnRiskCount = useMemo(
+    () => realUsers.filter((u) => isChurnRiskUser(u)).length,
+    [realUsers],
+  );
+  const followUpCount = useMemo(
+    () => realUsers.filter((u) => isFollowUpCrmStatus(crmMap[u.id]?.status)).length,
+    [realUsers, crmMap],
+  );
+  const todayPoint = overview?.dailyTrend?.at(-1);
 
   const visibleUsers = useMemo(() => {
     const pool = showDemo ? users : realUsers;
-    const base = filterTumbuhUsers(pool, filter);
+    const base = filterTumbuhUsers(pool, filter, new Date(), crmMap);
     const q = search.trim().toLowerCase();
     const searched = q
       ? base.filter((u) =>
-          `${u.username} ${u.displayName} ${u.tutoringName}`.toLowerCase().includes(q),
+          `${u.username} ${u.displayName} ${u.tutoringName} ${crmMap[u.id]?.note ?? ''}`
+            .toLowerCase()
+            .includes(q),
         )
       : base;
 
@@ -1629,14 +1860,19 @@ export function TumbuhPage(): ReactNode {
       const bMs = b.lastUsedAt ? Date.parse(b.lastUsedAt) : -1;
       return bMs - aMs || (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
     });
-  }, [users, realUsers, showDemo, filter, search, sortBy]);
+  }, [users, realUsers, showDemo, filter, crmMap, search, sortBy]);
 
   const displayedUsers = useMemo(
     () => visibleUsers.slice(0, userLimit),
     [visibleUsers, userLimit],
   );
 
-  const filterButtons: Array<{ id: TumbuhFilter; label: string; count?: number }> = [
+  const filterButtons: Array<{
+    id: TumbuhFilter;
+    label: string;
+    count?: number;
+    tone?: 'danger' | 'warn';
+  }> = [
     { id: 'all', label: 'Semua', count: overview?.summary.totalUsers },
     { id: '24h', label: 'Aktif 24 jam', count: overview?.summary.active24h },
     { id: '7d', label: 'Aktif 7 hari', count: overview?.summary.active7d },
@@ -1648,6 +1884,18 @@ export function TumbuhPage(): ReactNode {
       count: overview?.summary.withFeedback ?? overview?.feedbackSummary?.submitted ?? 0,
     },
     { id: 'stuck', label: 'Macet onboarding', count: stuckCount },
+    {
+      id: 'churn',
+      label: 'Berisiko churn',
+      count: churnRiskCount,
+      tone: churnRiskCount > 0 ? 'danger' : undefined,
+    },
+    {
+      id: 'followup',
+      label: 'Perlu follow-up',
+      count: followUpCount,
+      tone: followUpCount > 0 ? 'warn' : undefined,
+    },
   ];
 
   const toggleRow = (id: string) => {
@@ -1716,11 +1964,21 @@ export function TumbuhPage(): ReactNode {
             <KpiCard
               label="Total akun real"
               value={overview.summary.totalUsers}
+              delta={
+                todayPoint && todayPoint.newUsers > 0
+                  ? `+${todayPoint.newUsers} hari ini`
+                  : undefined
+              }
               hint={`${overview.summary.withProfile} profil · ${withLogoCount} logo${demoUsersCount > 0 ? ` · ${demoUsersCount} demo dipisah` : ''}`}
             />
             <KpiCard
               label="Total laporan real"
               value={overview.summary.totalReports ?? 0}
+              delta={
+                todayPoint && todayPoint.reports > 0
+                  ? `+${todayPoint.reports} hari ini`
+                  : undefined
+              }
               hint={`${overview.summary.totalStudents ?? 0} anak · ${overview.summary.totalPhotos ?? 0} foto${demoReportsCount > 0 ? ` · excl. ${demoReportsCount} demo` : ''}`}
             />
           </div>
@@ -1738,6 +1996,12 @@ export function TumbuhPage(): ReactNode {
             <div className="flex flex-wrap items-center gap-1.5">
               {filterButtons.map((btn) => {
                 const active = filter === btn.id;
+                const inactiveClass =
+                  btn.tone === 'danger'
+                    ? 'border-err/35 bg-err/8 text-err hover:bg-err/12'
+                    : btn.tone === 'warn'
+                      ? 'border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15'
+                      : 'border-line bg-surface text-muted hover:text-ink';
                 return (
                   <button
                     key={btn.id}
@@ -1749,7 +2013,7 @@ export function TumbuhPage(): ReactNode {
                     className={`inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1 text-[12px] ${
                       active
                         ? 'border-accent/40 bg-accent-soft font-medium text-accent-ink'
-                        : 'border-line bg-surface text-muted hover:text-ink'
+                        : inactiveClass
                     }`}
                   >
                     <span>{btn.label}</span>
@@ -1816,6 +2080,9 @@ export function TumbuhPage(): ReactNode {
                 {displayedUsers.map((user) => {
                   const open = Boolean(expanded[user.id]);
                   const demo = isDemoUser(user);
+                  const churnRisk = isChurnRiskUser(user);
+                  const crmRecord = crmMap[user.id];
+                  const crmBadge = crmStatusMeta(crmRecord?.status);
                   const subtitle = [user.displayName, user.tutoringName]
                     .filter(Boolean)
                     .join(' · ');
@@ -1861,6 +2128,14 @@ export function TumbuhPage(): ReactNode {
                                   {user.username}
                                 </span>
                                 {demo ? <DemoBadge /> : null}
+                                {churnRisk ? <ChurnRiskBadge /> : null}
+                                {crmBadge ? (
+                                  <span
+                                    className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${crmBadge.className}`}
+                                  >
+                                    {crmBadge.label}
+                                  </span>
+                                ) : null}
                                 {!user.hasProfile ? (
                                   <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
                                     belum profil
@@ -1876,6 +2151,11 @@ export function TumbuhPage(): ReactNode {
                             {subtitle ? (
                               <div className="mt-0.5 truncate text-[11.5px] text-muted">
                                 {subtitle}
+                              </div>
+                            ) : null}
+                            {crmRecord?.note ? (
+                              <div className="mt-0.5 truncate text-[11px] italic text-ink/80">
+                                “{crmRecord.note}”
                               </div>
                             ) : null}
                           </div>
@@ -1907,7 +2187,13 @@ export function TumbuhPage(): ReactNode {
                         </div>
                       </button>
 
-                      {open ? <BimbelDetailPanel user={user} /> : null}
+                      {open ? (
+                        <BimbelDetailPanel
+                          user={user}
+                          crmRecord={crmRecord}
+                          feedback={feedbackByUserId.get(user.id)}
+                        />
+                      ) : null}
                     </div>
                   );
                 })}
@@ -1935,6 +2221,9 @@ export function TumbuhPage(): ReactNode {
                       {displayedUsers.map((user) => {
                         const open = Boolean(expanded[user.id]);
                         const demo = isDemoUser(user);
+                        const churnRisk = isChurnRiskUser(user);
+                        const crmRecord = crmMap[user.id];
+                        const crmBadge = crmStatusMeta(crmRecord?.status);
                         const subtitle = [user.displayName, user.tutoringName]
                           .filter(Boolean)
                           .join(' · ');
@@ -1970,6 +2259,14 @@ export function TumbuhPage(): ReactNode {
                                         {user.username}
                                       </span>
                                       {demo ? <DemoBadge /> : null}
+                                      {churnRisk ? <ChurnRiskBadge /> : null}
+                                      {crmBadge ? (
+                                        <span
+                                          className={`inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${crmBadge.className}`}
+                                        >
+                                          {crmBadge.label}
+                                        </span>
+                                      ) : null}
                                       {!user.hasProfile ? (
                                         <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
                                           belum isi profil
@@ -1979,6 +2276,11 @@ export function TumbuhPage(): ReactNode {
                                     {subtitle ? (
                                       <div className="mt-0.5 truncate text-[11.5px] text-muted">
                                         {subtitle}
+                                      </div>
+                                    ) : null}
+                                    {crmRecord?.note ? (
+                                      <div className="mt-0.5 max-w-[260px] truncate text-[11px] italic text-ink/80">
+                                        “{crmRecord.note}”
                                       </div>
                                     ) : null}
                                   </div>
@@ -2034,7 +2336,11 @@ export function TumbuhPage(): ReactNode {
                             {open ? (
                               <tr className="border-b border-line">
                                 <td colSpan={6} className="p-0">
-                                  <BimbelDetailPanel user={user} />
+                                  <BimbelDetailPanel
+                                    user={user}
+                                    crmRecord={crmRecord}
+                                    feedback={feedbackByUserId.get(user.id)}
+                                  />
                                 </td>
                               </tr>
                             ) : null}

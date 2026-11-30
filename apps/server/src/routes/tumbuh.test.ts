@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import Fastify from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { TumbuhOverview } from '@skydeck/shared';
@@ -6,6 +9,7 @@ import { createTtlCache } from '../cache.js';
 import type { Config } from '../env.js';
 import type { Providers } from '../providers/index.js';
 import type { TumbuhService } from '../providers/tumbuh.js';
+import { createTumbuhCrmStore } from '../providers/tumbuh-crm.js';
 import { signSession } from '../auth/session.js';
 import { registerTumbuh } from './tumbuh.js';
 
@@ -215,5 +219,65 @@ describe('/api/platforms/tumbuh', () => {
     await app.inject({ method: 'GET', url: `/api/platforms/tumbuh/users/${uid}?force=1`, headers });
     expect(calls).toBe(2);
     await app.close();
+  });
+
+  it('menyimpan, membaca, dan mereset CRM founder dengan validasi UUID', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'ct-route-crm-'));
+    try {
+      const uid = '4494788a-23b7-43e7-8ae2-c412196c6f63';
+      const app = buildApp({
+        config,
+        providers,
+        tumbuh: { overview: async () => sample },
+        tumbuhCrm: createTumbuhCrmStore(join(dir, 'crm.json')),
+      });
+
+      const unauth = await app.inject({ method: 'GET', url: '/api/platforms/tumbuh/crm' });
+      expect(unauth.statusCode).toBe(401);
+
+      const badUuid = await app.inject({
+        method: 'PUT',
+        url: '/api/platforms/tumbuh/crm/not-a-uuid',
+        headers,
+        payload: { status: 'to_contact', note: 'halo' },
+      });
+      expect(badUuid.statusCode).toBe(400);
+
+      const put = await app.inject({
+        method: 'PUT',
+        url: `/api/platforms/tumbuh/crm/${uid}`,
+        headers,
+        payload: { status: 'needs_help', note: 'Kendala import daftar siswa' },
+      });
+      expect(put.statusCode).toBe(200);
+      expect(put.json().data).toMatchObject({
+        userId: uid,
+        status: 'needs_help',
+        note: 'Kendala import daftar siswa',
+      });
+
+      const list = await app.inject({ method: 'GET', url: '/api/platforms/tumbuh/crm', headers });
+      expect(list.statusCode).toBe(200);
+      expect(list.json().data[uid].status).toBe('needs_help');
+
+      const reset = await app.inject({
+        method: 'PUT',
+        url: `/api/platforms/tumbuh/crm/${uid}`,
+        headers,
+        payload: { status: 'none', note: '' },
+      });
+      expect(reset.statusCode).toBe(200);
+      expect(reset.json().data).toEqual({ deleted: true, userId: uid });
+
+      const afterReset = await app.inject({
+        method: 'GET',
+        url: '/api/platforms/tumbuh/crm',
+        headers,
+      });
+      expect(afterReset.json().data).toEqual({});
+      await app.close();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -218,6 +218,17 @@ export interface UsageReport {
 export type TumbuhFeedbackStatus = 'submitted' | 'snoozed' | 'dismissed';
 export type TumbuhFeedbackMood = '' | 'great' | 'good' | 'needs_work';
 
+export type TumbuhCrmStatus = 'none' | 'to_contact' | 'contacted' | 'power_user' | 'needs_help';
+
+export interface TumbuhCrmRecord {
+  userId: string;
+  status: TumbuhCrmStatus;
+  note: string;
+  updatedAt: string;
+}
+
+export type TumbuhCrmMap = Record<string, TumbuhCrmRecord>;
+
 export interface TumbuhFeedbackItem {
   tutorId: string;
   messageId: string;

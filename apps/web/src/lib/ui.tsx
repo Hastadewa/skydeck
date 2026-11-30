@@ -30,6 +30,10 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute('content', theme === 'dark' ? '#0c0a09' : '#fafaf9');
+    }
     try {
       localStorage.setItem('sd.theme', theme);
     } catch {
