@@ -4,6 +4,7 @@ import {
   HardDrive,
   Layers,
   LayoutDashboard,
+  Radar,
   Server,
   Settings,
   type LucideIcon,
@@ -12,6 +13,7 @@ import {
 export type SectionPath =
   | '/dashboard'
   | '/platforms'
+  | '/leads'
   | '/domains'
   | '/storage'
   | '/server'
@@ -27,6 +29,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/platforms', label: 'Platform', icon: Layers },
+  { to: '/leads', label: 'Leads', icon: Radar },
   { to: '/domains', label: 'Domain', icon: Globe },
   { to: '/storage', label: 'Storage', icon: HardDrive },
   { to: '/server', label: 'Server', icon: Server },

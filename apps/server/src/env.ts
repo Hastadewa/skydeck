@@ -40,6 +40,8 @@ export interface Config {
   platformsFile?: string;
   storageFile?: string;
   tumbuhCrmFile?: string;
+  threadsLeadsFile?: string;
+  threadsAuthFile?: string;
   tumbuhSupabaseRef?: string;
   tumbuhCacheTtlMs?: number;
   authUsername: string;
@@ -89,6 +91,8 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
     platformsFile: raw.PLATFORMS_FILE || './platforms.json',
     storageFile: raw.STORAGE_FILE || './storage.json',
     tumbuhCrmFile: raw.TUMBUH_CRM_FILE || './tumbuh-crm.json',
+    threadsLeadsFile: raw.THREADS_LEADS_FILE || './threads-leads.json',
+    threadsAuthFile: raw.THREADS_AUTH_FILE || './threads-auth.json',
     ...(raw.TUMBUH_SUPABASE_REF?.trim()
       ? { tumbuhSupabaseRef: raw.TUMBUH_SUPABASE_REF.trim() }
       : {}),

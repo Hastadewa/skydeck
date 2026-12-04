@@ -466,6 +466,99 @@ export interface StorageOverview {
   buckets: StorageBucketDetail[];
 }
 
+export type ThreadsLeadStatus =
+  | 'new'
+  | 'replied'
+  | 'dm_sent'
+  | 'interested'
+  | 'converted'
+  | 'skipped';
+
+export type ThreadsLeadAngle =
+  | 'report_pdf'
+  | 'invoice_recap'
+  | 'new_bimbel'
+  | 'paud_indicator'
+  | 'follow_up';
+
+export type ThreadsKeywordIntent = 'high_intent' | 'pain_point' | 'audience';
+
+export interface ThreadsLeadKeyword {
+  id: string;
+  query: string;
+  intent: ThreadsKeywordIntent;
+  note?: string;
+  lastCheckedAt?: string;
+}
+
+export interface ThreadsLeadScript {
+  angle: ThreadsLeadAngle;
+  label: string;
+  replyTemplate: string;
+  dmTemplate: string;
+  followUpTemplate: string;
+}
+
+export interface ThreadsPostIdea {
+  id: string;
+  title: string;
+  hook: string;
+  body: string;
+}
+
+export interface ThreadsLead {
+  id: string;
+  username: string;
+  displayName?: string;
+  profileUrl: string;
+  postUrl?: string;
+  postExcerpt: string;
+  sourceKeyword?: string;
+  angle: ThreadsLeadAngle;
+  status: ThreadsLeadStatus;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+  lastContactedAt?: string;
+  nextFollowUpAt?: string;
+}
+
+export interface ThreadsLeadsState {
+  dailyTarget: number;
+  keywords: ThreadsLeadKeyword[];
+  leads: ThreadsLead[];
+  scripts: ThreadsLeadScript[];
+  postIdeas: ThreadsPostIdea[];
+  updatedAt: string;
+}
+
+export interface ThreadsConnectionStatus {
+  connected: boolean;
+  userId?: string;
+  username?: string;
+  name?: string;
+  profilePictureUrl?: string;
+  expiresAt?: string;
+  connectedAt?: string;
+}
+
+export interface ThreadsOwnPost {
+  id: string;
+  text: string;
+  timestamp: string;
+  permalink: string;
+  mediaType?: string;
+}
+
+export interface ThreadsPostReply {
+  id: string;
+  text: string;
+  username: string;
+  timestamp: string;
+  permalink?: string;
+  hideStatus?: string;
+}
+
 export type ApiResponse<T> =
   | { ok: true; data: T; fetchedAt: string }
   | { ok: false; error: { code: string; message: string } };

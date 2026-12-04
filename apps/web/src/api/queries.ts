@@ -15,6 +15,16 @@ import type {
   SupabaseProjectDetail,
   SupabaseProjectRow,
   SystemMetrics,
+  ThreadsConnectionStatus,
+  ThreadsKeywordIntent,
+  ThreadsLead,
+  ThreadsLeadAngle,
+  ThreadsLeadKeyword,
+  ThreadsLeadScript,
+  ThreadsLeadsState,
+  ThreadsLeadStatus,
+  ThreadsOwnPost,
+  ThreadsPostReply,
   TumbuhCrmMap,
   TumbuhCrmRecord,
   TumbuhCrmStatus,
@@ -59,6 +69,16 @@ const ENDPOINTS = {
     key: 'storage',
     path: '/api/storage',
     staleTime: 10 * 60_000,
+  },
+  leads: {
+    key: 'leads',
+    path: '/api/leads',
+    staleTime: 60_000,
+  },
+  threadsStatus: {
+    key: 'leads/threads/status',
+    path: '/api/leads/threads/status',
+    staleTime: 60_000,
   },
 } as const satisfies Record<string, ApiEndpointConfig>;
 
@@ -444,6 +464,214 @@ export function useDeleteMonitor() {
     onSuccess: (res) => {
       if (!res.ok) return;
       void forceFetch(ENDPOINTS.monitors);
+    },
+  });
+}
+
+export function useThreadsLeads(): ApiQuery<ThreadsLeadsState> {
+  return shape(ENDPOINTS.leads, useApi<ThreadsLeadsState>(ENDPOINTS.leads));
+}
+
+export function useAddThreadsLead() {
+  return useMutation({
+    mutationFn: (input: {
+      input: string;
+      displayName?: string;
+      postExcerpt?: string;
+      sourceKeyword?: string;
+      angle?: ThreadsLeadAngle;
+      status?: ThreadsLeadStatus;
+      note?: string;
+    }) => mutateApi<ThreadsLead>('/api/leads', { method: 'POST', body: input }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.leads);
+    },
+  });
+}
+
+export function useUpdateThreadsLead() {
+  return useMutation({
+    mutationFn: ({
+      id,
+      patch,
+    }: {
+      id: string;
+      patch: Partial<{
+        displayName: string;
+        postUrl: string;
+        postExcerpt: string;
+        sourceKeyword: string;
+        angle: ThreadsLeadAngle;
+        status: ThreadsLeadStatus;
+        note: string;
+        lastContactedAt: string | null;
+        nextFollowUpAt: string | null;
+      }>;
+    }) =>
+      mutateApi<ThreadsLead>(`/api/leads/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: patch,
+      }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.leads);
+    },
+  });
+}
+
+export function useDeleteThreadsLead() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      mutateApi<{ deleted: boolean }>(`/api/leads/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.leads);
+    },
+  });
+}
+
+export function useAddThreadsKeyword() {
+  return useMutation({
+    mutationFn: (input: { query: string; intent: ThreadsKeywordIntent; note?: string }) =>
+      mutateApi<ThreadsLeadKeyword>('/api/leads/keywords', { method: 'POST', body: input }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.leads);
+    },
+  });
+}
+
+export function useUpdateThreadsKeyword() {
+  return useMutation({
+    mutationFn: ({
+      id,
+      patch,
+    }: {
+      id: string;
+      patch: { query?: string; intent?: ThreadsKeywordIntent; note?: string; markChecked?: boolean };
+    }) =>
+      mutateApi<ThreadsLeadKeyword>(`/api/leads/keywords/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: patch,
+      }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.leads);
+    },
+  });
+}
+
+export function useDeleteThreadsKeyword() {
+  return useMutation({
+    mutationFn: (id: string) =>
+      mutateApi<{ deleted: boolean }>(`/api/leads/keywords/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.leads);
+    },
+  });
+}
+
+export function useSaveThreadsLeadsSettings() {
+  return useMutation({
+    mutationFn: (input: { dailyTarget?: number; scripts?: ThreadsLeadScript[] }) =>
+      mutateApi<ThreadsLeadsState>('/api/leads/settings', { method: 'PUT', body: input }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.leads);
+    },
+  });
+}
+
+export function useThreadsConnectionStatus(): ApiQuery<ThreadsConnectionStatus> {
+  return shape(
+    ENDPOINTS.threadsStatus,
+    useApi<ThreadsConnectionStatus>(ENDPOINTS.threadsStatus),
+  );
+}
+
+export function useSaveThreadsToken() {
+  return useMutation({
+    mutationFn: (accessToken: string) =>
+      mutateApi<ThreadsConnectionStatus>('/api/leads/threads/token', {
+        method: 'PUT',
+        body: { accessToken },
+      }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.threadsStatus);
+    },
+  });
+}
+
+export function useDisconnectThreadsToken() {
+  return useMutation({
+    mutationFn: () =>
+      mutateApi<{ connected: boolean }>('/api/leads/threads/token', { method: 'DELETE' }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.threadsStatus);
+    },
+  });
+}
+
+export function useRefreshThreadsToken() {
+  return useMutation({
+    mutationFn: () =>
+      mutateApi<ThreadsConnectionStatus>('/api/leads/threads/refresh', { method: 'POST' }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void forceFetch(ENDPOINTS.threadsStatus);
+    },
+  });
+}
+
+export function useThreadsOwnPosts(enabled: boolean): ApiQuery<ThreadsOwnPost[]> {
+  const endpoint: ApiEndpointConfig = {
+    key: 'leads/threads/posts',
+    path: '/api/leads/threads/posts',
+    staleTime: 60_000,
+  };
+  return shape(endpoint, useApi<ThreadsOwnPost[]>(endpoint, enabled));
+}
+
+export function useThreadsPostReplies(postId: string | null): ApiQuery<ThreadsPostReply[]> {
+  const endpoint: ApiEndpointConfig = {
+    key: `leads/threads/replies:${postId ?? ''}`,
+    path: `/api/leads/threads/posts/${encodeURIComponent(postId ?? '')}/replies`,
+    staleTime: 30_000,
+  };
+  return shape(endpoint, useApi<ThreadsPostReply[]>(endpoint, Boolean(postId)));
+}
+
+export function usePublishThreadsPost() {
+  return useMutation({
+    mutationFn: (text: string) =>
+      mutateApi<{ id: string }>('/api/leads/threads/publish', { method: 'POST', body: { text } }),
+    onSuccess: (res) => {
+      if (!res.ok) return;
+      void queryClient.invalidateQueries({ queryKey: ['leads/threads/posts'] });
+    },
+  });
+}
+
+export function useReplyThreadsPost() {
+  return useMutation({
+    mutationFn: (input: { replyToId: string; text: string; postId?: string }) =>
+      mutateApi<{ id: string }>('/api/leads/threads/reply', {
+        method: 'POST',
+        body: { replyToId: input.replyToId, text: input.text },
+      }),
+    onSuccess: (res, vars) => {
+      if (!res.ok) return;
+      if (vars.postId) {
+        void queryClient.invalidateQueries({ queryKey: [`leads/threads/replies:${vars.postId}`] });
+      }
     },
   });
 }

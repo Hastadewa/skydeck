@@ -28,7 +28,7 @@ export async function fetchApi<T>(path: string, options: FetchOptions = {}): Pro
 
 export async function mutateApi<T>(
   path: string,
-  { method, body }: { method: 'POST' | 'PUT' | 'DELETE'; body?: unknown },
+  { method, body }: { method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown },
 ): Promise<ApiResponse<T>> {
   try {
     const response = await fetch(path, {

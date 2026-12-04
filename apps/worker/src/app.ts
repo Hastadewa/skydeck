@@ -31,6 +31,35 @@ import {
   sanitizeTumbuhCrmMap,
   tumbuhCrmUpsertSchema,
 } from '../../server/src/providers/tumbuh-crm.js';
+import {
+  addKeywordToState,
+  addLeadToState,
+  createKeywordSchema,
+  createLeadSchema,
+  deleteKeywordFromState,
+  deleteLeadFromState,
+  sanitizeThreadsLeadsState,
+  updateKeywordInState,
+  updateKeywordSchema,
+  updateLeadInState,
+  updateLeadSchema,
+  updateSettingsInState,
+  updateSettingsSchema,
+} from '../../server/src/providers/threads-leads.js';
+import {
+  getThreadsMe,
+  listOwnThreadsPosts,
+  listPostReplies,
+  publishThreadsPost,
+  publishThreadsPostSchema,
+  refreshThreadsToken,
+  replyThreadsPostSchema,
+  replyToOwnThread,
+  sanitizeStoredThreadsAuth,
+  saveThreadsTokenSchema,
+  toThreadsConnectionStatus,
+  type StoredThreadsAuth,
+} from '../../server/src/providers/threads-api.js';
 import { getVercelProjects } from '../../server/src/providers/vercel.js';
 import {
   inspectS3Bucket,
@@ -755,6 +784,436 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       data: record ?? { deleted: true, userId },
       fetchedAt: new Date().toISOString(),
     });
+  });
+
+  // Tumbuh Threads Leads Radar & Dev Mode API (0 Meta App Review)
+  app.get('/api/leads', async (c) => {
+    c.header('cache-control', 'no-store');
+    const state = getState(c.env);
+    const raw = await state.getJson<unknown>('state/threads-leads.json', null);
+    return c.json({
+      ok: true,
+      data: sanitizeThreadsLeadsState(raw),
+      fetchedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post('/api/leads', async (c) => {
+    c.header('cache-control', 'no-store');
+    const parsed = createLeadSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Data lead tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    const state = getState(c.env);
+    const current = sanitizeThreadsLeadsState(
+      await state.getJson<unknown>('state/threads-leads.json', null),
+    );
+    try {
+      const { next, lead } = addLeadToState(current, parsed.data);
+      await state.putJson('state/threads-leads.json', next);
+      return c.json({ ok: true, data: lead, fetchedAt: new Date().toISOString() });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: err instanceof Error ? err.message : 'Format link/username tidak valid',
+          },
+        },
+        400,
+      );
+    }
+  });
+
+  app.patch('/api/leads/:id', async (c) => {
+    c.header('cache-control', 'no-store');
+    const id = c.req.param('id').trim();
+    const parsed = updateLeadSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Perubahan lead tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    const state = getState(c.env);
+    const current = sanitizeThreadsLeadsState(
+      await state.getJson<unknown>('state/threads-leads.json', null),
+    );
+    const { next, lead } = updateLeadInState(current, id, parsed.data);
+    if (!lead) {
+      return c.json({ ok: false, error: { code: 'not_found', message: 'Lead tidak ditemukan' } }, 404);
+    }
+    await state.putJson('state/threads-leads.json', next);
+    return c.json({ ok: true, data: lead, fetchedAt: new Date().toISOString() });
+  });
+
+  app.delete('/api/leads/:id', async (c) => {
+    c.header('cache-control', 'no-store');
+    const id = c.req.param('id').trim();
+    const state = getState(c.env);
+    const current = sanitizeThreadsLeadsState(
+      await state.getJson<unknown>('state/threads-leads.json', null),
+    );
+    const { next, deleted } = deleteLeadFromState(current, id);
+    if (!deleted) {
+      return c.json({ ok: false, error: { code: 'not_found', message: 'Lead tidak ditemukan' } }, 404);
+    }
+    await state.putJson('state/threads-leads.json', next);
+    return c.json({ ok: true, data: { deleted: true }, fetchedAt: new Date().toISOString() });
+  });
+
+  app.post('/api/leads/keywords', async (c) => {
+    c.header('cache-control', 'no-store');
+    const parsed = createKeywordSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Keyword tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    const state = getState(c.env);
+    const current = sanitizeThreadsLeadsState(
+      await state.getJson<unknown>('state/threads-leads.json', null),
+    );
+    const { next, keyword } = addKeywordToState(current, parsed.data);
+    await state.putJson('state/threads-leads.json', next);
+    return c.json({ ok: true, data: keyword, fetchedAt: new Date().toISOString() });
+  });
+
+  app.patch('/api/leads/keywords/:id', async (c) => {
+    c.header('cache-control', 'no-store');
+    const id = c.req.param('id').trim();
+    const parsed = updateKeywordSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Update keyword tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    const state = getState(c.env);
+    const current = sanitizeThreadsLeadsState(
+      await state.getJson<unknown>('state/threads-leads.json', null),
+    );
+    const { next, keyword } = updateKeywordInState(current, id, parsed.data);
+    if (!keyword) {
+      return c.json({ ok: false, error: { code: 'not_found', message: 'Keyword tidak ditemukan' } }, 404);
+    }
+    await state.putJson('state/threads-leads.json', next);
+    return c.json({ ok: true, data: keyword, fetchedAt: new Date().toISOString() });
+  });
+
+  app.delete('/api/leads/keywords/:id', async (c) => {
+    c.header('cache-control', 'no-store');
+    const id = c.req.param('id').trim();
+    const state = getState(c.env);
+    const current = sanitizeThreadsLeadsState(
+      await state.getJson<unknown>('state/threads-leads.json', null),
+    );
+    const { next, deleted } = deleteKeywordFromState(current, id);
+    if (!deleted) {
+      return c.json({ ok: false, error: { code: 'not_found', message: 'Keyword tidak ditemukan' } }, 404);
+    }
+    await state.putJson('state/threads-leads.json', next);
+    return c.json({ ok: true, data: { deleted: true }, fetchedAt: new Date().toISOString() });
+  });
+
+  app.put('/api/leads/settings', async (c) => {
+    c.header('cache-control', 'no-store');
+    const parsed = updateSettingsSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Pengaturan leads tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    const state = getState(c.env);
+    const current = sanitizeThreadsLeadsState(
+      await state.getJson<unknown>('state/threads-leads.json', null),
+    );
+    const next = updateSettingsInState(current, parsed.data);
+    await state.putJson('state/threads-leads.json', next);
+    return c.json({ ok: true, data: next, fetchedAt: new Date().toISOString() });
+  });
+
+  app.get('/api/leads/threads/status', async (c) => {
+    c.header('cache-control', 'no-store');
+    const state = getState(c.env);
+    const auth = sanitizeStoredThreadsAuth(
+      await state.getJson<unknown>('state/threads-auth.json', null),
+    );
+    return c.json({
+      ok: true,
+      data: toThreadsConnectionStatus(auth),
+      fetchedAt: new Date().toISOString(),
+    });
+  });
+
+  app.put('/api/leads/threads/token', async (c) => {
+    c.header('cache-control', 'no-store');
+    const parsed = saveThreadsTokenSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Token Threads tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    try {
+      const me = await getThreadsMe(parsed.data.accessToken, fetchFn);
+      const stored: StoredThreadsAuth = {
+        accessToken: parsed.data.accessToken,
+        userId: me.id,
+        username: me.username,
+        ...(me.name ? { name: me.name } : {}),
+        ...(me.profilePictureUrl ? { profilePictureUrl: me.profilePictureUrl } : {}),
+        connectedAt: new Date().toISOString(),
+      };
+      await getState(c.env).putJson('state/threads-auth.json', stored);
+      return c.json({
+        ok: true,
+        data: toThreadsConnectionStatus(stored),
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'threads_auth_failed',
+            message: err instanceof Error ? err.message : 'Token Threads ditolak oleh Meta.',
+          },
+        },
+        400,
+      );
+    }
+  });
+
+  app.delete('/api/leads/threads/token', async (c) => {
+    c.header('cache-control', 'no-store');
+    await getState(c.env).putJson('state/threads-auth.json', null);
+    return c.json({ ok: true, data: { connected: false }, fetchedAt: new Date().toISOString() });
+  });
+
+  app.post('/api/leads/threads/refresh', async (c) => {
+    c.header('cache-control', 'no-store');
+    const state = getState(c.env);
+    const auth = sanitizeStoredThreadsAuth(
+      await state.getJson<unknown>('state/threads-auth.json', null),
+    );
+    if (!auth) {
+      return c.json(
+        { ok: false, error: { code: 'not_connected', message: 'Akun Threads belum dihubungkan.' } },
+        400,
+      );
+    }
+    try {
+      const refreshed = await refreshThreadsToken(auth.accessToken, fetchFn);
+      const next: StoredThreadsAuth = {
+        ...auth,
+        accessToken: refreshed.accessToken,
+        ...(refreshed.expiresAt ? { expiresAt: refreshed.expiresAt } : {}),
+      };
+      await state.putJson('state/threads-auth.json', next);
+      return c.json({
+        ok: true,
+        data: toThreadsConnectionStatus(next),
+        fetchedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'threads_refresh_failed',
+            message: err instanceof Error ? err.message : 'Gagal memperpanjang token Threads.',
+          },
+        },
+        502,
+      );
+    }
+  });
+
+  app.get('/api/leads/threads/posts', async (c) => {
+    c.header('cache-control', 'no-store');
+    const auth = sanitizeStoredThreadsAuth(
+      await getState(c.env).getJson<unknown>('state/threads-auth.json', null),
+    );
+    if (!auth) {
+      return c.json(
+        { ok: false, error: { code: 'not_connected', message: 'Hubungkan token Threads dulu.' } },
+        400,
+      );
+    }
+    try {
+      const posts = await listOwnThreadsPosts(auth.accessToken, 20, fetchFn);
+      return c.json({ ok: true, data: posts, fetchedAt: new Date().toISOString() });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'threads_upstream',
+            message: err instanceof Error ? err.message : 'Gagal memuat postingan Threads.',
+          },
+        },
+        502,
+      );
+    }
+  });
+
+  app.get('/api/leads/threads/posts/:postId/replies', async (c) => {
+    c.header('cache-control', 'no-store');
+    const auth = sanitizeStoredThreadsAuth(
+      await getState(c.env).getJson<unknown>('state/threads-auth.json', null),
+    );
+    if (!auth) {
+      return c.json(
+        { ok: false, error: { code: 'not_connected', message: 'Hubungkan token Threads dulu.' } },
+        400,
+      );
+    }
+    try {
+      const replies = await listPostReplies(auth.accessToken, c.req.param('postId'), fetchFn);
+      return c.json({ ok: true, data: replies, fetchedAt: new Date().toISOString() });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'threads_upstream',
+            message: err instanceof Error ? err.message : 'Gagal memuat komentar Threads.',
+          },
+        },
+        502,
+      );
+    }
+  });
+
+  app.post('/api/leads/threads/publish', async (c) => {
+    c.header('cache-control', 'no-store');
+    const auth = sanitizeStoredThreadsAuth(
+      await getState(c.env).getJson<unknown>('state/threads-auth.json', null),
+    );
+    if (!auth) {
+      return c.json(
+        { ok: false, error: { code: 'not_connected', message: 'Hubungkan token Threads dulu.' } },
+        400,
+      );
+    }
+    const parsed = publishThreadsPostSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Teks postingan tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    try {
+      const published = await publishThreadsPost(auth.accessToken, auth.userId, parsed.data.text, fetchFn);
+      return c.json({ ok: true, data: published, fetchedAt: new Date().toISOString() });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'threads_publish_failed',
+            message: err instanceof Error ? err.message : 'Gagal mempublikasikan post Threads.',
+          },
+        },
+        502,
+      );
+    }
+  });
+
+  app.post('/api/leads/threads/reply', async (c) => {
+    c.header('cache-control', 'no-store');
+    const auth = sanitizeStoredThreadsAuth(
+      await getState(c.env).getJson<unknown>('state/threads-auth.json', null),
+    );
+    if (!auth) {
+      return c.json(
+        { ok: false, error: { code: 'not_connected', message: 'Hubungkan token Threads dulu.' } },
+        400,
+      );
+    }
+    const parsed = replyThreadsPostSchema.safeParse(await c.req.json().catch(() => ({})));
+    if (!parsed.success) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'bad_request',
+            message: parsed.error.issues[0]?.message ?? 'Balasan tidak valid',
+          },
+        },
+        400,
+      );
+    }
+    try {
+      const published = await replyToOwnThread(
+        auth.accessToken,
+        auth.userId,
+        parsed.data.replyToId,
+        parsed.data.text,
+        fetchFn,
+      );
+      return c.json({ ok: true, data: published, fetchedAt: new Date().toISOString() });
+    } catch (err) {
+      return c.json(
+        {
+          ok: false,
+          error: {
+            code: 'threads_reply_failed',
+            message: err instanceof Error ? err.message : 'Gagal mengirim balasan Threads.',
+          },
+        },
+        502,
+      );
+    }
   });
 
   app.get('/api/platforms/tumbuh/logo', async (c) => {

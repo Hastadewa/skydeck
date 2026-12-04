@@ -16,6 +16,7 @@ import { registerSystem } from './routes/system.js';
 import { registerMonitors } from './routes/monitors.js';
 import { registerUsage } from './routes/usage.js';
 import { registerTumbuh } from './routes/tumbuh.js';
+import { registerLeads } from './routes/leads.js';
 import { registerCustomPlatforms } from './routes/platforms.js';
 import { registerStorage } from './routes/storage.js';
 import { registerAccounts } from './routes/accounts.js';
@@ -134,6 +135,11 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
 
   const storage = opts.storage ?? createStorageService(config, { accounts });
   registerStorage(app, { cache, storage });
+
+  registerLeads(app, {
+    leadsFile: config.threadsLeadsFile || './threads-leads.json',
+    authFile: config.threadsAuthFile || './threads-auth.json',
+  });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof UpstreamError) {
