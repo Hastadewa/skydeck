@@ -7,8 +7,6 @@ import type { Config } from './env.js';
 
 export type ManagedEnvKey =
   | 'SUPABASE_TOKEN'
-  | 'VERCEL_TOKEN'
-  | 'VERCEL_TEAM_ID'
   | 'CLOUDFLARE_TOKEN'
   | 'R2_ACCOUNT_ID'
   | 'R2_BUCKET'
@@ -44,29 +42,6 @@ export const MANAGED_ENV_SPECS: readonly EnvFieldSpec[] = [
     read: (c) => c.supabaseToken,
     apply: (c, v) => {
       c.supabaseToken = v;
-    },
-  },
-  {
-    key: 'VERCEL_TOKEN',
-    label: 'Vercel Token Utama',
-    group: 'tokens',
-    secret: true,
-    description: 'Access Token bawaan untuk akun utama Vercel.',
-    read: (c) => c.vercelToken,
-    apply: (c, v) => {
-      c.vercelToken = v;
-    },
-  },
-  {
-    key: 'VERCEL_TEAM_ID',
-    label: 'Vercel Team ID',
-    group: 'tokens',
-    secret: false,
-    description: 'Opsional. Isi bila akun utama Vercel menggunakan scope Team.',
-    read: (c) => c.vercelTeamId ?? '',
-    apply: (c, v) => {
-      if (v) c.vercelTeamId = v;
-      else delete c.vercelTeamId;
     },
   },
   {
@@ -182,7 +157,7 @@ export const MANAGED_ENV_SPECS: readonly EnvFieldSpec[] = [
     group: 'cache',
     secret: false,
     numeric: true,
-    description: 'Durasi cache server untuk Vercel, Supabase, Cloudflare & Monitors (default 300000 = 5 menit).',
+    description: 'Durasi cache server untuk Supabase, Cloudflare & Monitors (default 300000 = 5 menit).',
     read: (c) => String(c.cacheTtlMs),
     apply: (c, v) => {
       c.cacheTtlMs = Number(v);

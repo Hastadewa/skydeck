@@ -12,7 +12,6 @@ const entrySchema = z.object({
   keywords: z.array(z.string()).default([]),
   status: z.enum(['active', 'inactive']).default('active'),
   note: z.string().optional(),
-  vercelProjectId: z.string().optional(),
   supabaseProjectId: z.string().optional(),
 });
 
@@ -32,7 +31,6 @@ const upsertSchema = z.object({
   keywords: z.array(z.string().trim().min(1)).default([]),
   status: z.enum(['active', 'inactive']).default('active'),
   note: z.string().trim().max(200).optional(),
-  vercelProjectId: z.string().trim().max(120).optional(),
   supabaseProjectId: z.string().trim().max(120).optional(),
 });
 
@@ -45,7 +43,6 @@ function buildEntry(id: string, data: z.infer<typeof upsertSchema>): CustomPlatf
     keywords: data.keywords.map((k) => k.toLowerCase()),
     status: data.status,
     ...(data.note ? { note: data.note } : {}),
-    ...(data.vercelProjectId ? { vercelProjectId: data.vercelProjectId } : {}),
     ...(data.supabaseProjectId ? { supabaseProjectId: data.supabaseProjectId } : {}),
   };
 }

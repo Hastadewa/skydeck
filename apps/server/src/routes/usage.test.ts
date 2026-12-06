@@ -9,7 +9,6 @@ import { signSession } from '../auth/session.js';
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: 'v',
   supabaseToken: 's',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
@@ -20,7 +19,6 @@ const config: Config = {
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
 };
 
 const headers = {
@@ -31,7 +29,6 @@ const headers = {
 };
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({ zones: [], records: [] }),
   domains: async () => [],
@@ -40,13 +37,13 @@ const providers: Providers = {
 const report: UsageReport = {
   providers: [
     {
-      provider: 'vercel',
+      provider: 'supabase',
       plan: null,
       available: true,
       error: null,
-      periodLabel: '30 hari terakhir',
+      periodLabel: '24 jam terakhir',
       metrics: [
-        { key: 'transfer', label: 'Transfer keluar', used: 10, limit: 100, unit: 'bytes', percent: 10 },
+        { key: 'disk', label: 'Disk', used: 10, limit: 100, unit: 'bytes', percent: 10 },
       ],
       projects: [],
       series: [],

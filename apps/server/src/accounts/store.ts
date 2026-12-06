@@ -9,7 +9,6 @@ export interface AccountRecord {
   provider: AccountProvider;
   label: string;
   token: string;
-  teamId?: string;
   source: 'env' | 'file';
 }
 
@@ -17,7 +16,6 @@ export interface AddAccountInput {
   provider: AccountProvider;
   label: string;
   token: string;
-  teamId?: string;
 }
 
 export interface AccountStore {
@@ -32,12 +30,10 @@ const storedEntrySchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
   token: z.string().min(1),
-  teamId: z.string().optional(),
 });
 
 const fileSchema = z.object({
   supabase: z.array(storedEntrySchema).default([]),
-  vercel: z.array(storedEntrySchema).default([]),
 });
 
 type AccountsFileData = z.infer<typeof fileSchema>;
@@ -53,7 +49,6 @@ function toPublic(record: AccountRecord): ManagedAccount {
     id: record.id,
     provider: record.provider,
     label: record.label,
-    ...(record.teamId ? { teamId: record.teamId } : {}),
     tokenHint: maskToken(record.token),
     source: record.source,
   };
@@ -73,9 +68,9 @@ async function readAccountsFile(file: string): Promise<AccountsFileData> {
   try {
     const raw = await readFile(file, 'utf8');
     const parsed = fileSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : { supabase: [], vercel: [] };
+    return parsed.success ? parsed.data : { supabase: [] };
   } catch {
-    return { supabase: [], vercel: [] };
+    return { supabase: [] };
   }
 }
 
@@ -84,7 +79,7 @@ async function writeAccountsFile(file: string, data: AccountsFileData): Promise<
 }
 
 export function createAccountStore(
-  config: Pick<Config, 'supabaseToken' | 'vercelToken' | 'vercelTeamId' | 'accountsFile'>,
+  config: Pick<Config, 'supabaseToken' | 'accountsFile'>,
 ): AccountStore {
   const file = config.accountsFile || './accounts.json';
 
@@ -96,16 +91,6 @@ export function createAccountStore(
         provider: 'supabase',
         label: 'Akun Utama',
         token: config.supabaseToken.trim(),
-        source: 'env',
-      });
-    }
-    if ((!provider || provider === 'vercel') && config.vercelToken.trim()) {
-      list.push({
-        id: 'env-default',
-        provider: 'vercel',
-        label: 'Akun Utama',
-        token: config.vercelToken.trim(),
-        ...(config.vercelTeamId ? { teamId: config.vercelTeamId } : {}),
         source: 'env',
       });
     }
@@ -128,19 +113,6 @@ export function createAccountStore(
       }
     }
 
-    if (!provider || provider === 'vercel') {
-      for (const item of stored.vercel) {
-        records.push({
-          id: item.id,
-          provider: 'vercel',
-          label: item.label,
-          token: item.token,
-          ...(item.teamId ? { teamId: item.teamId } : {}),
-          source: 'file',
-        });
-      }
-    }
-
     return records;
   }
 
@@ -158,12 +130,10 @@ export function createAccountStore(
       const stored = await readAccountsFile(file);
       const label = input.label.trim();
       const token = input.token.trim();
-      const teamId = input.teamId?.trim() || undefined;
       const entry = {
         id: makeAccountId(label),
         label,
         token,
-        ...(input.provider === 'vercel' && teamId ? { teamId } : {}),
       };
 
       stored[input.provider].push(entry);

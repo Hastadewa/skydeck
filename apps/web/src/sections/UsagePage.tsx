@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AlertCircle, Database, Info, Triangle } from 'lucide-react';
+import { AlertCircle, Database, Info } from 'lucide-react';
 import type { ProviderUsage } from '@skydeck/shared';
 import { useUsage } from '../api/queries.js';
 import { PageHeader } from '../components/PageHeader.js';
@@ -22,17 +22,14 @@ function projectStatusBadge(status: string): ReactNode {
 }
 
 function ProviderCard({ provider }: { provider: ProviderUsage }): ReactNode {
-  const isVercel = provider.provider === 'vercel';
-  const Icon = isVercel ? Triangle : Database;
-  const baseTitle = isVercel ? 'Vercel' : 'Supabase';
-  const title = provider.accountLabel ? `${baseTitle} · ${provider.accountLabel}` : baseTitle;
+  const title = provider.accountLabel ? `Supabase · ${provider.accountLabel}` : 'Supabase';
 
   return (
     <div className="card flex flex-col space-y-5 p-4 md:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <div className="flex items-center gap-2.5">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-surface2 text-ink">
-            <Icon size={15} />
+            <Database size={15} />
           </span>
           <div>
             <div className="flex items-center gap-2">
@@ -133,14 +130,12 @@ function ProviderCard({ provider }: { provider: ProviderUsage }): ReactNode {
             </div>
           ) : null}
 
-          {!isVercel ? (
-            <div className="mt-auto flex items-start gap-2 rounded-lg border border-line/60 bg-surface2/40 px-3 py-2 text-[11.5px] text-muted">
-              <Info size={14} className="mt-0.5 shrink-0 text-muted" />
-              <span>
-                Catatan: Egress, MAU, storage, dan invoice Supabase tidak tersedia via Management API.
-              </span>
-            </div>
-          ) : null}
+          <div className="mt-auto flex items-start gap-2 rounded-lg border border-line/60 bg-surface2/40 px-3 py-2 text-[11.5px] text-muted">
+            <Info size={14} className="mt-0.5 shrink-0 text-muted" />
+            <span>
+              Catatan: Egress, MAU, storage, dan invoice Supabase tidak tersedia via Management API.
+            </span>
+          </div>
         </>
       )}
     </div>
@@ -152,15 +147,14 @@ export function UsagePage(): ReactNode {
   const error = query.data && !query.data.ok ? query.data.error.message : null;
   const report = query.data?.ok ? query.data.data : null;
 
-  const vercelProviders = report?.providers.filter((p) => p.provider === 'vercel') ?? [];
   const supabaseProviders = report?.providers.filter((p) => p.provider === 'supabase') ?? [];
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Kuota & Pemakaian"
-        subtitle="Pemakaian semua akun Vercel & Supabase vs batas kuota (cache 30 menit)."
-        url="https://vercel.com/dashboard/usage"
+        subtitle="Pemakaian semua akun Supabase vs batas kuota (cache 30 menit)."
+        url="https://supabase.com/dashboard/org"
         onRefresh={query.refetch}
         isFetching={query.isFetching}
         fetchedAt={query.data?.ok ? query.data.fetchedAt : null}
@@ -172,25 +166,6 @@ export function UsagePage(): ReactNode {
         <ProviderUsageShimmer />
       ) : report ? (
         <div className="space-y-6">
-          {vercelProviders.length > 0 ? (
-            <section className="space-y-3">
-              <div className="flex items-center gap-2 px-1">
-                <Triangle size={13} className="text-muted" />
-                <h2 className="text-[12px] font-semibold uppercase tracking-[0.04em] text-muted">
-                  Vercel
-                </h2>
-                <span className="rounded-full bg-track px-2 py-0.5 text-[11px] tabular-nums text-muted">
-                  {vercelProviders.length} akun
-                </span>
-              </div>
-              <div className="grid gap-4 lg:grid-cols-2">
-                {vercelProviders.map((p, index) => (
-                  <ProviderCard key={`vercel-${p.accountId ?? index}`} provider={p} />
-                ))}
-              </div>
-            </section>
-          ) : null}
-
           {supabaseProviders.length > 0 ? (
             <section className="space-y-3">
               <div className="flex items-center gap-2 px-1">

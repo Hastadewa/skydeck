@@ -9,7 +9,6 @@ import {
   useStorage,
   useSupabase,
   useUsage,
-  useVercel,
 } from '../api/queries.js';
 import { NAV_ITEMS } from '../lib/nav.js';
 import { useUi } from '../lib/ui.js';
@@ -29,7 +28,6 @@ export function Sidebar(): ReactNode {
     });
   };
 
-  const vercel = useVercel();
   const supabase = useSupabase();
   const cloudflare = useCloudflare();
   const domains = useDomains();
@@ -55,7 +53,7 @@ export function Sidebar(): ReactNode {
     '/kuota': usageWarnings && usageWarnings > 0 ? usageWarnings : undefined,
   };
 
-  const results = [vercel, supabase, cloudflare, domains];
+  const results = [supabase, cloudflare, domains];
   const loaded = results.filter((result) => result.data).length;
   const errors = results.filter((result) => result.data && !result.data.ok).length;
 

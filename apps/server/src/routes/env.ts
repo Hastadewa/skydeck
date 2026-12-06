@@ -18,7 +18,7 @@ const revealSchema = z.discriminatedUnion('target', [
   }),
   z.object({
     target: z.literal('account'),
-    provider: z.enum(['supabase', 'vercel']),
+    provider: z.enum(['supabase']),
     id: z.string().min(1),
   }),
 ]);

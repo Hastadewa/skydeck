@@ -9,8 +9,6 @@ export interface WorkerBindings {
   AUTH_SECRET?: string;
   AUTH_SESSION_DAYS?: string;
   SUPABASE_TOKEN?: string;
-  VERCEL_TOKEN?: string;
-  VERCEL_TEAM_ID?: string;
   CLOUDFLARE_TOKEN?: string;
   R2_ACCOUNT_ID?: string;
   R2_BUCKET?: string;
@@ -32,8 +30,6 @@ export interface RuntimeConfig {
   authSecret: string;
   authSessionDays: number;
   supabaseToken: string;
-  vercelToken: string;
-  vercelTeamId?: string;
   cloudflareToken: string;
   r2AccountId?: string;
   r2Bucket?: string;
@@ -51,8 +47,6 @@ export interface RuntimeConfig {
 
 export type ManagedEnvKey =
   | 'SUPABASE_TOKEN'
-  | 'VERCEL_TOKEN'
-  | 'VERCEL_TEAM_ID'
   | 'CLOUDFLARE_TOKEN'
   | 'R2_ACCOUNT_ID'
   | 'R2_BUCKET'
@@ -85,22 +79,6 @@ export const WORKER_ENV_SPECS: readonly EnvFieldSpec[] = [
     secret: true,
     description: 'Personal Access Token (sbp_...) bawaan untuk akun utama Supabase.',
     read: (c) => c.supabaseToken,
-  },
-  {
-    key: 'VERCEL_TOKEN',
-    label: 'Vercel Token Utama',
-    group: 'tokens',
-    secret: true,
-    description: 'Access Token bawaan untuk akun utama Vercel.',
-    read: (c) => c.vercelToken,
-  },
-  {
-    key: 'VERCEL_TEAM_ID',
-    label: 'Vercel Team ID',
-    group: 'tokens',
-    secret: false,
-    description: 'Opsional. Isi bila akun utama Vercel menggunakan scope Team.',
-    read: (c) => c.vercelTeamId ?? '',
   },
   {
     key: 'CLOUDFLARE_TOKEN',
@@ -180,7 +158,7 @@ export const WORKER_ENV_SPECS: readonly EnvFieldSpec[] = [
     group: 'cache',
     secret: false,
     numeric: true,
-    description: 'Durasi cache untuk Vercel, Supabase, Cloudflare & Monitors (default 300000 = 5 menit).',
+    description: 'Durasi cache untuk Supabase, Cloudflare & Monitors (default 300000 = 5 menit).',
     read: (c) => String(c.cacheTtlMs),
   },
   {
@@ -245,8 +223,6 @@ export async function loadRuntimeConfig(
     authSecret: (env.AUTH_SECRET ?? '').trim(),
     authSessionDays: posInt(env.AUTH_SESSION_DAYS, 7),
     supabaseToken: pick('SUPABASE_TOKEN'),
-    vercelToken: pick('VERCEL_TOKEN'),
-    ...(pick('VERCEL_TEAM_ID') ? { vercelTeamId: pick('VERCEL_TEAM_ID') } : {}),
     cloudflareToken: pick('CLOUDFLARE_TOKEN'),
     ...(pick('R2_ACCOUNT_ID') ? { r2AccountId: pick('R2_ACCOUNT_ID') } : {}),
     ...(pick('R2_BUCKET') ? { r2Bucket: pick('R2_BUCKET') } : {}),

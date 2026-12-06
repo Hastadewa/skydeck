@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useRouterState } from '@tanstack/react-router';
 import { Moon, PanelLeft, RefreshCw, Search, Sun } from 'lucide-react';
-import { useCloudflare, useDomains, useSupabase, useVercel } from '../api/queries.js';
+import { useCloudflare, useDomains, useSupabase } from '../api/queries.js';
 import { timeAgo } from '../lib/format.js';
 import { sectionLabel } from '../lib/nav.js';
 import { useUi } from '../lib/ui.js';
@@ -20,11 +20,10 @@ export function Appbar(): ReactNode {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const vercel = useVercel();
   const supabase = useSupabase();
   const cloudflare = useCloudflare();
   const domains = useDomains();
-  const results = [vercel, supabase, cloudflare, domains];
+  const results = [supabase, cloudflare, domains];
 
   const latest = results.reduce<string | null>((value, result) => {
     if (!result.data?.ok) return value;

@@ -7,7 +7,6 @@ import { createUsageService } from './index.js';
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: 'vercel-token',
   supabaseToken: 'supabase-token',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
@@ -18,19 +17,7 @@ const config: Config = {
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
   accountsFile: './accounts-yang-tidak-ada.json',
-};
-
-const vercelRequests = {
-  data: [
-    {
-      date: '2026-11-26T00:00:00.000Z',
-      request_hit_count: 10,
-      request_miss_count: 2,
-      bandwidth_outgoing_bytes: 100,
-    },
-  ],
 };
 
 const supabaseProjects = [{ id: 'aaa', name: 'tumbuh', status: 'ACTIVE_HEALTHY' }];
@@ -40,9 +27,6 @@ function fakeFetch(overrides: Record<string, () => Promise<unknown>> = {}): Fetc
     const match = Object.entries(overrides).find(([fragment]) => url.includes(fragment));
     if (match) return match[1]();
 
-    if (url.includes('api.vercel.com')) {
-      return url.includes('type=builds') ? { data: [] } : vercelRequests;
-    }
     if (url.endsWith('/v1/projects')) return supabaseProjects;
     if (url.includes('/config/disk/util')) {
       return { metrics: { fs_size_bytes: 2000, fs_used_bytes: 500 } };
@@ -55,23 +39,21 @@ function fakeFetch(overrides: Record<string, () => Promise<unknown>> = {}): Fetc
 }
 
 describe('createUsageService', () => {
-  it('menggabungkan pemakaian Vercel dan Supabase', async () => {
+  it('mengambil pemakaian Supabase', async () => {
     const service = createUsageService(config, {
       fetchJson: fakeFetch(),
-      now: () => new Date('2026-11-26T07:00:00.000Z'),
     });
 
     const report = await service.report();
 
-    expect(report.providers).toHaveLength(2);
-    expect(report.providers[0]).toMatchObject({ provider: 'vercel', available: true });
-    expect(report.providers[1]).toMatchObject({ provider: 'supabase', available: true });
+    expect(report.providers).toHaveLength(1);
+    expect(report.providers[0]).toMatchObject({ provider: 'supabase', available: true });
   });
 
-  it('menandai provider gagal tanpa menjatuhkan provider lain', async () => {
+  it('menandai provider gagal saat jaringan putus', async () => {
     const service = createUsageService(config, {
       fetchJson: fakeFetch({
-        'api.vercel.com': async () => {
+        '/v1/projects': async () => {
           throw new Error('jaringan putus');
         },
       }),
@@ -80,21 +62,21 @@ describe('createUsageService', () => {
     const report: UsageReport = await service.report();
 
     expect(report.providers[0]).toMatchObject({
-      provider: 'vercel',
+      provider: 'supabase',
       available: false,
       error: 'Gagal membaca pemakaian',
     });
-    expect(report.providers[1]).toMatchObject({ provider: 'supabase', available: true });
   });
 
   it('menampilkan pesan token kosong sebagai provider tidak tersedia', async () => {
-    const service = createUsageService({ ...config, supabaseToken: '  ' }, {
-      fetchJson: fakeFetch(),
-    });
+    const service = createUsageService(
+      { ...config, supabaseToken: '  ' },
+      { fetchJson: fakeFetch() },
+    );
 
     const report = await service.report();
 
-    expect(report.providers[1]).toMatchObject({
+    expect(report.providers[0]).toMatchObject({
       provider: 'supabase',
       available: false,
       error: 'Token Supabase belum diisi',

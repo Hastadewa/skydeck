@@ -15,14 +15,12 @@ async function makeConfig(): Promise<Config> {
   return {
     port: 3000,
     host: '127.0.0.1',
-    vercelToken: 'vcp_envtoken1234',
     supabaseToken: 'sbp_envtoken1234',
     cloudflareToken: 'c',
     cacheTtlMs: 300_000,
     domainsCacheTtlMs: 43_200_000,
     domainsFile: join(dir, 'domains.json'),
     usageCacheTtlMs: 1_800_000,
-    usageLimitsFile: './usage-limits.json',
     accountsFile: join(dir, 'accounts.json'),
     authUsername: 'admin',
     authPasswordHash: 'hash',
@@ -32,7 +30,6 @@ async function makeConfig(): Promise<Config> {
 }
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({ zones: [], records: [] }),
   domains: async () => [],

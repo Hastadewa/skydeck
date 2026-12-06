@@ -7,7 +7,6 @@ import type { Config } from './env.js';
 import type { TtlCache } from './cache.js';
 import { createTtlCache } from './cache.js';
 import type { Providers } from './providers/index.js';
-import { registerVercel } from './routes/vercel.js';
 import { registerSupabase } from './routes/supabase.js';
 import { registerCloudflare } from './routes/cloudflare.js';
 import { registerDomains } from './routes/domains.js';
@@ -107,7 +106,6 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
   registerAccounts(app, { accounts, cache });
   registerEnv(app, { config, accounts, cache, envFile: opts.envFile ?? resolve(process.cwd(), '.env') });
 
-  registerVercel(app, { config, cache, providers });
   registerSupabase(app, { config, cache, providers, supabaseDetail });
   registerCloudflare(app, { config, cache, providers });
   registerDomains(app, {

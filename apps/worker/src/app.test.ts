@@ -14,7 +14,6 @@ async function makeTestEnv(): Promise<WorkerBindings> {
     AUTH_SECRET: 's'.repeat(32),
     AUTH_SESSION_DAYS: '7',
     SUPABASE_TOKEN: 'sbp_1234567890abcd',
-    VERCEL_TOKEN: 'vcp_1234567890wxyz',
     CLOUDFLARE_TOKEN: 'cf_1234567890efgh',
   };
 }

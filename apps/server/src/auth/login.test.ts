@@ -9,7 +9,6 @@ const PASSWORD = 'rahasia123';
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: 'v',
   supabaseToken: 's',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
@@ -20,11 +19,9 @@ const config: Config = {
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
 };
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({ zones: [], records: [] }),
   domains: async () => [],
@@ -196,9 +193,9 @@ describe('gerbang API', () => {
     await app.close();
   });
 
-  it('menolak /api/vercel tanpa sesi', async () => {
+  it('menolak /api/supabase tanpa sesi', async () => {
     const app = makeApp();
-    const res = await app.inject({ method: 'GET', url: '/api/vercel' });
+    const res = await app.inject({ method: 'GET', url: '/api/supabase' });
 
     expect(res.statusCode).toBe(401);
     expect(res.json()).toMatchObject({ ok: false, error: { code: 'unauthorized' } });

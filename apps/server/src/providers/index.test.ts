@@ -8,8 +8,7 @@ import { createProviders } from './index.js';
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: '',
-  supabaseToken: 's',
+  supabaseToken: '',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
   domainsCacheTtlMs: 43_200_000,
@@ -20,7 +19,6 @@ const config: Config = {
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
 };
 
 const headers = {
@@ -31,18 +29,18 @@ const headers = {
 };
 
 describe('token platform kosong', () => {
-  it('menggagalkan hanya section Vercel dengan pesan yang jelas', async () => {
+  it('menggagalkan hanya section Supabase dengan pesan yang jelas', async () => {
     const app = buildApp({
       config,
       providers: createProviders(config, createTtlCache()),
     });
 
-    const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });
+    const res = await app.inject({ method: 'GET', url: '/api/supabase', headers });
 
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({
       ok: false,
-      error: { code: 'unauthorized', message: 'Token Vercel belum diisi' },
+      error: { code: 'unauthorized', message: 'Token Supabase belum diisi' },
     });
     await app.close();
   });

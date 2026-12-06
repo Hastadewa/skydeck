@@ -1,31 +1,11 @@
-export type DeploymentState =
-  | 'READY'
-  | 'ERROR'
-  | 'BUILDING'
-  | 'QUEUED'
-  | 'CANCELED'
-  | 'INITIALIZING';
-
-export type AccountProvider = 'supabase' | 'vercel';
+export type AccountProvider = 'supabase';
 
 export interface ManagedAccount {
   id: string;
   provider: AccountProvider;
   label: string;
-  teamId?: string;
   tokenHint: string;
   source: 'env' | 'file';
-}
-
-export interface VercelProjectRow {
-  id: string;
-  name: string;
-  framework: string | null;
-  latestDeployment: { state: DeploymentState; createdAt: string } | null;
-  domains: string[];
-  dashboardUrl: string;
-  accountId?: string;
-  accountLabel?: string;
 }
 
 export interface SupabaseProjectRow {
@@ -196,7 +176,7 @@ export interface UsageProjectRow {
   metrics: UsageMetric[];
 }
 
-export type UsageProviderName = 'vercel' | 'supabase';
+export type UsageProviderName = 'supabase';
 
 export interface ProviderUsage {
   provider: UsageProviderName;
@@ -404,7 +384,6 @@ export interface CustomPlatformEntry {
   keywords: string[];
   status: 'active' | 'inactive';
   note?: string;
-  vercelProjectId?: string;
   supabaseProjectId?: string;
 }
 

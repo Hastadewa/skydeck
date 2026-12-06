@@ -1,6 +1,6 @@
 # Control Tower
 
-Satu layar kendali untuk memantau seluruh infrastruktur pribadi — project **Vercel**, database & analitik **Supabase** (termasuk Founder Analytics **Tumbuh**), **Cloudflare DNS**, **Object Storage** (Cloudflare R2 + Supabase Storage), masa berlaku & kesehatan **Domain**, **Kuota**, serta **Uptime URL / Server**.
+Satu layar kendali untuk memantau seluruh infrastruktur pribadi — database & analitik **Supabase** (termasuk Founder Analytics **Tumbuh**), **Traffic & SEO** (`hastadewa.my.id`), **Cloudflare DNS**, **Object Storage** (Cloudflare R2 + Supabase Storage), masa berlaku & kesehatan **Domain**, **Kuota**, serta **Uptime URL / Server**.
 
 - **URL Produksi:** `https://tower.hastadewa.my.id`
 - **Akses:** Solo-owner dengan **Login 1-Field Passphrase / Seed Phrase** (tanpa username, tanpa database user)
@@ -64,7 +64,6 @@ npx wrangler deploy
 npx wrangler secret put AUTH_PASSWORD_HASH
 npx wrangler secret put AUTH_SECRET
 npx wrangler secret put SUPABASE_TOKEN
-npx wrangler secret put VERCEL_TOKEN
 npx wrangler secret put CLOUDFLARE_TOKEN
 npx wrangler secret put R2_ACCOUNT_ID
 npx wrangler secret put R2_BUCKET
@@ -78,14 +77,14 @@ Data non-rahasia & daftar tambahan yang dikelola lewat UI disimpan sebagai JSON 
 
 | Object Key di R2 | Fungsi |
 | --- | --- |
-| `state/accounts.json` | Daftar akun tambahan Supabase / Vercel (multi-akun) |
-| `state/platforms.json` | Daftar platform kustom & tautan project Vercel/Supabase |
+| `state/accounts.json` | Daftar akun tambahan Supabase (multi-akun) |
+| `state/platforms.json` | Daftar platform kustom & tautan project Supabase |
 | `state/domains.json` | Catatan / tanggal kedaluwarsa manual domain |
 | `state/storage.json` | Kredensial bucket S3/R2 kustom tambahan dari UI Storage |
 | `state/monitors.json` | Daftar URL target untuk Uptime Monitor |
 | `state/overrides.json` | Perubahan pengaturan TTL cache / opsi dari halaman `/settings` |
 
-> **Catatan keamanan:** Token utama (`VERCEL_TOKEN`, `SUPABASE_TOKEN`, `CLOUDFLARE_TOKEN`, `R2_*`, `AUTH_SECRET`, `AUTH_PASSWORD_HASH`) disimpan terenkripsi di **Cloudflare Worker Secrets**, **bukan** di bucket R2 dan **bukan** di repo Git.
+> **Catatan keamanan:** Token utama (`SUPABASE_TOKEN`, `CLOUDFLARE_TOKEN`, `R2_*`, `AUTH_SECRET`, `AUTH_PASSWORD_HASH`) disimpan terenkripsi di **Cloudflare Worker Secrets**, **bukan** di bucket R2 dan **bukan** di repo Git.
 
 ---
 
@@ -145,8 +144,6 @@ cp .env.example .env
 | `AUTH_PASSWORD_HASH` | Hash PBKDF2-SHA256 dari `pnpm --filter @skydeck/server auth:hash "..."` (server lokal juga mendukung hash bcrypt lama) |
 | `AUTH_SECRET` | Secret penandatangan cookie sesi (min. 32 karakter acak) |
 | `AUTH_SESSION_DAYS` | Masa berlaku sesi login dalam hari (default `7`) |
-| `VERCEL_TOKEN` | Vercel → Account Settings → Tokens |
-| `VERCEL_TEAM_ID` | Opsional, untuk project di dalam team Vercel |
 | `SUPABASE_TOKEN` | Supabase → Account → Access Tokens (`sbp_…`) |
 | `CLOUDFLARE_TOKEN` | Cloudflare → My Profile → API Tokens (izin `Zone:Read` + `DNS:Read`) |
 | `R2_ACCOUNT_ID` | Cloudflare Account ID untuk inspeksi bucket R2 |

@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
-  Triangle,
 } from 'lucide-react';
 import type { AccountProvider, EnvEntryItem, ManagedAccount } from '@skydeck/shared';
 import {
@@ -37,7 +36,7 @@ const CLOUDFLARE_KEYS = new Set([
   'R2_SECRET_ACCESS_KEY',
 ]);
 
-const PRIMARY_TOKEN_KEYS = new Set(['SUPABASE_TOKEN', 'VERCEL_TOKEN', 'VERCEL_TEAM_ID']);
+const PRIMARY_TOKEN_KEYS = new Set(['SUPABASE_TOKEN']);
 
 function formatMsHelper(raw: string): string | null {
   const ms = Number(raw);
@@ -100,10 +99,8 @@ export function EnvPage(): ReactNode {
   const [envMessage, setEnvMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Add account form
-  const [accProvider, setAccProvider] = useState<AccountProvider>('supabase');
   const [accLabel, setAccLabel] = useState('');
   const [accToken, setAccToken] = useState('');
-  const [accTeamId, setAccTeamId] = useState('');
   const [accMessage, setAccMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const overview = envQuery.data?.ok ? envQuery.data.data : null;
@@ -199,10 +196,9 @@ export function EnvPage(): ReactNode {
 
     addAccount.mutate(
       {
-        provider: accProvider,
+        provider: 'supabase',
         label: accLabel.trim(),
         token: accToken.trim(),
-        ...(accProvider === 'vercel' && accTeamId.trim() ? { teamId: accTeamId.trim() } : {}),
       },
       {
         onSuccess: (res) => {
@@ -212,7 +208,6 @@ export function EnvPage(): ReactNode {
           }
           setAccLabel('');
           setAccToken('');
-          setAccTeamId('');
           setAccMessage({
             type: 'ok',
             text: `Akun "${res.data.label}" berhasil ditambahkan ke accounts.json.`,
@@ -331,7 +326,6 @@ export function EnvPage(): ReactNode {
     (e) => !CLOUDFLARE_KEYS.has(e.key) && !PRIMARY_TOKEN_KEYS.has(e.key),
   );
 
-  const vercelCount = accounts.filter((a) => a.provider === 'vercel').length;
   const supabaseCount = accounts.filter((a) => a.provider === 'supabase').length;
   const cfConfigured = entries.find((e) => e.key === 'CLOUDFLARE_TOKEN')?.configured ?? false;
   const r2Configured =
@@ -376,13 +370,7 @@ export function EnvPage(): ReactNode {
       ) : overview ? (
         <>
           {/* Connection Status Strip */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 xl:grid-cols-4">
-            <ConnectionCard
-              icon={<Triangle size={12} />}
-              label="Vercel"
-              active={vercelCount > 0}
-              detail={vercelCount > 0 ? `${vercelCount} akun terhubung` : 'Belum ada token Vercel'}
-            />
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
             <ConnectionCard
               icon={<Database size={12} />}
               label="Supabase"
@@ -453,7 +441,7 @@ export function EnvPage(): ReactNode {
               <section className="space-y-3">
                 <div>
                   <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-muted">
-                    Multi-Akun Platform (Supabase & Vercel)
+                    Multi-Akun Supabase
                   </h2>
                   <p className="mt-0.5 text-[11.5px] text-muted">
                     Tambahkan akun tambahan tanpa batas — tersimpan di{' '}
@@ -476,13 +464,12 @@ export function EnvPage(): ReactNode {
                 <div className="card divide-y divide-line overflow-hidden">
                   {accounts.length === 0 ? (
                     <div className="px-4 py-5 text-[12.5px] text-muted">
-                      Belum ada akun Supabase atau Vercel yang terhubung.
+                      Belum ada akun Supabase yang terhubung.
                     </div>
                   ) : (
                     accounts.map((account) => {
                       const cacheKey = `acc:${account.provider}:${account.id}`;
                       const isRevealed = revealed[cacheKey] !== undefined;
-                      const Icon = account.provider === 'supabase' ? Database : Triangle;
 
                       return (
                         <div
@@ -491,7 +478,7 @@ export function EnvPage(): ReactNode {
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface2 text-ink">
-                              <Icon size={14} />
+                              <Database size={14} />
                             </span>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -499,7 +486,7 @@ export function EnvPage(): ReactNode {
                                   {account.label}
                                 </span>
                                 <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-medium text-accent-ink">
-                                  {account.provider === 'supabase' ? 'Supabase' : 'Vercel'}
+                                  Supabase
                                 </span>
                                 <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
                                   {account.source === 'env' ? 'dari .env' : 'accounts.json'}
@@ -507,7 +494,6 @@ export function EnvPage(): ReactNode {
                               </div>
                               <div className="mt-0.5 break-all font-mono text-[11.5px] text-muted">
                                 {isRevealed ? revealed[cacheKey] : account.tokenHint}
-                                {account.teamId ? ` · team: ${account.teamId}` : ''}
                               </div>
                             </div>
                           </div>
@@ -565,19 +551,9 @@ export function EnvPage(): ReactNode {
 
                   <form onSubmit={handleAddAccount} className="space-y-3 bg-surface2/25 p-4">
                     <div className="text-[11.5px] font-medium uppercase tracking-[0.04em] text-muted">
-                      Tambah Akun Baru
+                      Tambah Akun Supabase Baru
                     </div>
-                    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                      <select
-                        value={accProvider}
-                        onChange={(e) => setAccProvider(e.target.value as AccountProvider)}
-                        aria-label="Provider"
-                        className="rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] text-ink focus:border-accent/50 focus:outline-none"
-                      >
-                        <option value="supabase">Supabase</option>
-                        <option value="vercel">Vercel</option>
-                      </select>
-
+                    <div className="grid gap-2.5 sm:grid-cols-3">
                       <input
                         type="text"
                         value={accLabel}
@@ -590,45 +566,20 @@ export function EnvPage(): ReactNode {
                         type="password"
                         value={accToken}
                         onChange={(e) => setAccToken(e.target.value)}
-                        placeholder={
-                          accProvider === 'supabase' ? 'Token sbp_...' : 'Token Vercel...'
-                        }
+                        placeholder="Token sbp_..."
                         autoComplete="off"
                         className="rounded-[10px] border border-line bg-surface px-3 py-1.5 font-mono text-[12px] text-ink focus:border-accent/50 focus:outline-none"
                       />
 
-                      {accProvider === 'vercel' ? (
-                        <input
-                          type="text"
-                          value={accTeamId}
-                          onChange={(e) => setAccTeamId(e.target.value)}
-                          placeholder="Team ID (opsional)"
-                          className="rounded-[10px] border border-line bg-surface px-3 py-1.5 font-mono text-[12px] text-ink focus:border-accent/50 focus:outline-none"
-                        />
-                      ) : (
-                        <button
-                          type="submit"
-                          disabled={addAccount.isPending}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-accent px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                        >
-                          <Plus size={14} />
-                          {addAccount.isPending ? 'Menyimpan…' : 'Tambah Akun'}
-                        </button>
-                      )}
+                      <button
+                        type="submit"
+                        disabled={addAccount.isPending}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-accent px-3 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-50"
+                      >
+                        <Plus size={14} />
+                        {addAccount.isPending ? 'Menyimpan…' : 'Tambah Akun'}
+                      </button>
                     </div>
-
-                    {accProvider === 'vercel' ? (
-                      <div className="flex justify-end">
-                        <button
-                          type="submit"
-                          disabled={addAccount.isPending}
-                          className="inline-flex items-center gap-1.5 rounded-[10px] bg-accent px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:opacity-90 disabled:opacity-50"
-                        >
-                          <Plus size={14} />
-                          {addAccount.isPending ? 'Menyimpan…' : 'Tambah Akun Vercel'}
-                        </button>
-                      </div>
-                    ) : null}
                   </form>
                 </div>
               </section>
@@ -685,7 +636,7 @@ export function EnvPage(): ReactNode {
                 <div className="card overflow-hidden">
                   <header className="flex items-center gap-2 border-b border-line bg-surface2/40 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.04em] text-muted">
                     <KeyRound size={12} />
-                    Token Akun Utama (Supabase & Vercel)
+                    Token Akun Utama (Supabase)
                   </header>
                   <div className="divide-y divide-line">
                     {primaryTokenEntries.map(renderEntryRow)}

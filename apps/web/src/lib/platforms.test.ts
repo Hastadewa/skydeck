@@ -2,30 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildPlatformList } from './platforms.js';
 
 describe('buildPlatformList', () => {
-  it('menggabungkan Vercel + Supabase, menandai aktif/nonaktif, dan mencocokkan Cloudflare + Domain', () => {
+  it('menggabungkan platform kustom + Supabase, menandai aktif/nonaktif, dan mencocokkan Cloudflare + Domain', () => {
     const list = buildPlatformList({
-      vercel: [
-        {
-          id: 'v1',
-          name: 'tumbuh',
-          framework: 'vite',
-          latestDeployment: { state: 'READY', createdAt: '2026-11-26T00:00:00.000Z' },
-          domains: ['tumbuh.hastadewa.my.id', 'tumbuh-ind.vercel.app'],
-          dashboardUrl: 'https://vercel.com/dashboard/tumbuh',
-          accountId: 'env-default',
-          accountLabel: 'Akun Utama',
-        },
-        {
-          id: 'v2',
-          name: 'bengkel-solobaru',
-          framework: 'nextjs',
-          latestDeployment: { state: 'READY', createdAt: '2026-11-25T00:00:00.000Z' },
-          domains: ['dev.bengkel-mobil.com'],
-          dashboardUrl: 'https://vercel.com/dashboard/bengkel-solobaru',
-          accountId: 'hastadewa',
-          accountLabel: 'hastadewa',
-        },
-      ],
       supabase: [
         {
           id: 's1',
@@ -36,16 +14,6 @@ describe('buildPlatformList', () => {
           dashboardUrl: 'https://supabase.com/dashboard/project/s1',
           accountId: 'env-default',
           accountLabel: 'Akun Utama',
-        },
-        {
-          id: 's2',
-          name: 'Bengkel',
-          region: 'ap-southeast-1',
-          status: 'INACTIVE',
-          createdAt: '2026-11-01T00:00:00.000Z',
-          dashboardUrl: 'https://supabase.com/dashboard/project/s2',
-          accountId: 'hastadewa',
-          accountLabel: 'hastadewa',
         },
         {
           id: 's3',
@@ -64,10 +32,10 @@ describe('buildPlatformList', () => {
           {
             id: 'r1',
             zoneName: 'hastadewa.my.id',
-            type: 'CNAME',
+            type: 'AAAA',
             name: 'tumbuh.hastadewa.my.id',
-            content: 'cname.vercel-dns.com',
-            proxied: false,
+            content: '100::',
+            proxied: true,
           },
           {
             id: 'r2',
@@ -92,6 +60,15 @@ describe('buildPlatformList', () => {
       system: null,
       custom: [
         {
+          id: 'c_tumbuh',
+          name: 'tumbuh',
+          url: 'https://tumbuh.hastadewa.my.id',
+          domains: [],
+          keywords: ['tumbuh'],
+          status: 'active',
+          supabaseProjectId: 's1',
+        },
+        {
           id: 'c1',
           name: 'Postflow',
           url: 'https://app-postlow.hastadewa.my.id',
@@ -112,11 +89,6 @@ describe('buildPlatformList', () => {
     expect(tumbuh?.cloudflareRecords).toHaveLength(1);
     expect(tumbuh?.matchedDomains[0]?.domain).toBe('hastadewa.my.id');
 
-    const bengkel = list.find((p) => p.name === 'bengkel-solobaru');
-    expect(bengkel?.status).toBe('active');
-    expect(bengkel?.statusNote).toBe('DB nonaktif');
-    expect(bengkel?.supabase?.id).toBe('s2');
-
     const scdulo = list.find((p) => p.name === 'scdulo');
     expect(scdulo?.status).toBe('inactive');
 
@@ -124,22 +96,11 @@ describe('buildPlatformList', () => {
     expect(postflow?.cloudflareRecords).toHaveLength(1);
     expect(postflow?.cloudflareRecords[0]?.name).toBe('api-posflow.hastadewa.my.id');
 
-    // Nonaktif berada di bagian akhir
     expect(list.at(-1)?.name).toBe('scdulo');
   });
 
-  it('menggabungkan Vercel & Supabase yang ditautkan manual tanpa duplikasi', () => {
+  it('menggabungkan platform kustom & Supabase yang ditautkan manual tanpa duplikasi', () => {
     const list = buildPlatformList({
-      vercel: [
-        {
-          id: 'v_educare',
-          name: 'educare',
-          framework: 'nextjs',
-          latestDeployment: { state: 'READY', createdAt: '2026-11-26T00:00:00.000Z' },
-          domains: ['happyeducare.vercel.app'],
-          dashboardUrl: 'https://vercel.com/dashboard/educare',
-        },
-      ],
       supabase: [
         {
           id: 's_dailycare',
@@ -158,10 +119,10 @@ describe('buildPlatformList', () => {
         {
           id: 'c_dailycare',
           name: 'Dailycare',
+          url: 'https://daycare.hastadewa.my.id',
           domains: [],
           keywords: ['dailycare'],
           status: 'active',
-          vercelProjectId: 'v_educare',
           supabaseProjectId: 's_dailycare',
         },
       ],
@@ -171,9 +132,8 @@ describe('buildPlatformList', () => {
     expect(list[0]).toMatchObject({
       name: 'Dailycare',
       status: 'active',
-      primaryUrl: 'https://happyeducare.vercel.app',
+      primaryUrl: 'https://daycare.hastadewa.my.id',
     });
-    expect(list[0]?.vercel?.id).toBe('v_educare');
     expect(list[0]?.supabase?.id).toBe('s_dailycare');
   });
 });

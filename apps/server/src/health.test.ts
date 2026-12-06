@@ -8,7 +8,6 @@ import { signSession } from './auth/session.js';
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: 'v',
   supabaseToken: 's',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
@@ -19,7 +18,6 @@ const config: Config = {
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
 };
 
 const headers = {
@@ -31,7 +29,6 @@ const headers = {
 
 function providers(overrides: Partial<Providers> = {}): Providers {
   return {
-    vercel: async () => [],
     supabase: async () => [],
     cloudflare: async () => ({ zones: [], records: [] }),
     domains: async () => [],
@@ -53,18 +50,18 @@ describe('buildApp', () => {
     const app = buildApp({
       config,
       providers: providers({
-        vercel: async () => {
-          throw new UpstreamError('unauthorized', 'Token Vercel ditolak', 401);
+        supabase: async () => {
+          throw new UpstreamError('unauthorized', 'Token Supabase ditolak', 401);
         },
       }),
     });
 
-    const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });
+    const res = await app.inject({ method: 'GET', url: '/api/supabase', headers });
 
     expect(res.statusCode).toBe(502);
     expect(res.json()).toEqual({
       ok: false,
-      error: { code: 'unauthorized', message: 'Token Vercel ditolak' },
+      error: { code: 'unauthorized', message: 'Token Supabase ditolak' },
     });
     await app.close();
   });
@@ -73,13 +70,13 @@ describe('buildApp', () => {
     const app = buildApp({
       config,
       providers: providers({
-        vercel: async () => {
+        supabase: async () => {
           throw new UpstreamError('timeout', 'Upstream tidak merespons dalam 8000 ms');
         },
       }),
     });
 
-    const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });
+    const res = await app.inject({ method: 'GET', url: '/api/supabase', headers });
 
     expect(res.statusCode).toBe(504);
     expect(res.json()).toMatchObject({ ok: false, error: { code: 'timeout' } });
@@ -88,7 +85,7 @@ describe('buildApp', () => {
 
   it('membalas 200 dengan envelope ApiResponse saat berhasil', async () => {
     const app = buildApp({ config, providers: providers() });
-    const res = await app.inject({ method: 'GET', url: '/api/vercel', headers });
+    const res = await app.inject({ method: 'GET', url: '/api/supabase', headers });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ ok: true, data: [] });

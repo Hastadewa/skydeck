@@ -8,7 +8,6 @@ import { platformsRoute } from './routes/platforms.js';
 import { leadsRoute } from './routes/leads.js';
 import { trafficRoute } from './routes/traffic.js';
 import { tumbuhRoute } from './routes/tumbuh.js';
-import { vercelRoute } from './routes/vercel.js';
 import { supabaseRoute } from './routes/supabase.js';
 import { cloudflareRoute } from './routes/cloudflare.js';
 import { domainsRoute } from './routes/domains.js';
@@ -43,7 +42,6 @@ const routeTree = rootRoute.addChildren([
   leadsRoute,
   trafficRoute,
   tumbuhRoute,
-  vercelRoute,
   supabaseRoute,
   cloudflareRoute,
   domainsRoute,

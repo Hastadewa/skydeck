@@ -13,7 +13,6 @@ import {
   Layers,
   MessageSquareHeart,
   Server,
-  Triangle,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -28,7 +27,6 @@ import {
   useSystem,
   useTumbuh,
   useUsage,
-  useVercel,
 } from '../api/queries.js';
 import { AttentionList } from '../components/AttentionList.js';
 import { CardRowsShimmer, KpiGridShimmer, RowListShimmer, Shimmer } from '../components/Shimmer.js';
@@ -180,7 +178,6 @@ function eventMeta(kind: TumbuhActivityEvent['kind']) {
 
 export function DashboardPage(): ReactNode {
   const { refreshAll } = useUi();
-  const vercel = useVercel();
   const supabase = useSupabase();
   const cloudflare = useCloudflare();
   const domains = useDomains();
@@ -191,7 +188,6 @@ export function DashboardPage(): ReactNode {
   const storage = useStorage();
   const system = useSystem();
 
-  const vRows = okData(vercel.data);
   const sRows = okData(supabase.data);
   const cfData = okData(cloudflare.data);
   const dRows = okData(domains.data);
@@ -205,14 +201,12 @@ export function DashboardPage(): ReactNode {
   const peakUsage = highestUsage(uReport);
 
   const errors = [
-    errorOf('Vercel', vercel.data),
     errorOf('Supabase', supabase.data),
     errorOf('Cloudflare', cloudflare.data),
     errorOf('Domain', domains.data),
   ].filter((value): value is string => value !== null);
 
   const input = {
-    vercel: vRows ?? [],
     supabase: sRows ?? [],
     domains: dRows ?? [],
     errors,
@@ -225,7 +219,6 @@ export function DashboardPage(): ReactNode {
   const platforms = useMemo(
     () =>
       buildPlatformList({
-        vercel: vRows ?? [],
         supabase: sRows ?? [],
         cloudflare: cfData,
         domains: dRows ?? [],
@@ -233,7 +226,7 @@ export function DashboardPage(): ReactNode {
         system: sysData,
         custom: cRows ?? [],
       }),
-    [vRows, sRows, cfData, dRows, mRows, sysData, cRows],
+    [sRows, cfData, dRows, mRows, sysData, cRows],
   );
 
   const activePlatforms = platforms.filter((p) => p.status === 'active').length;
@@ -244,8 +237,7 @@ export function DashboardPage(): ReactNode {
     const list: Array<{ providerName: string; metric: UsageMetric }> = [];
     for (const provider of uReport.providers) {
       if (!provider.available) continue;
-      const base = provider.provider === 'vercel' ? 'Vercel' : 'Supabase';
-      const providerName = provider.accountLabel ? `${base} (${provider.accountLabel})` : base;
+      const providerName = provider.accountLabel ? `Supabase (${provider.accountLabel})` : 'Supabase';
       for (const metric of provider.metrics) {
         if (metric.percent !== null && Number.isFinite(metric.percent)) {
           list.push({ providerName, metric });
@@ -262,7 +254,7 @@ export function DashboardPage(): ReactNode {
       .slice(0, 3);
   }, [dRows]);
 
-  const all = [vercel, supabase, cloudflare, domains, usage];
+  const all = [supabase, cloudflare, domains, usage];
   const settled = all.every((query) => query.data !== undefined);
   const allFailed = all.every((query) => query.data !== undefined && !query.data.ok);
   const nothingLoaded = all.every((query) => query.data === undefined);
@@ -298,7 +290,7 @@ export function DashboardPage(): ReactNode {
               icon={<Layers size={12} />}
               label="Platform aktif"
               value={
-                vRows && sRows ? (
+                sRows ? (
                   <>
                     {activePlatforms}
                     <span className="text-[15px] font-normal text-muted">/{platforms.length}</span>
@@ -308,8 +300,8 @@ export function DashboardPage(): ReactNode {
                 )
               }
               hint={
-                vRows && sRows
-                  ? `${vRows.length} Vercel · ${sRows.length} Supabase · ${inactivePlatforms} nonaktif`
+                sRows
+                  ? `${sRows.length} Supabase · ${inactivePlatforms} nonaktif`
                   : 'Memuat daftar platform…'
               }
             />
@@ -466,15 +458,6 @@ export function DashboardPage(): ReactNode {
                               <Users size={10} />
                               Monitor User
                             </Link>
-                          ) : null}
-                          {item.vercel ? (
-                            <span
-                              title="Vercel"
-                              className="inline-flex items-center gap-1 rounded border border-line bg-surface px-1.5 py-0.5 text-muted"
-                            >
-                              <Triangle size={9} />
-                              Vercel
-                            </span>
                           ) : null}
                           {item.supabase ? (
                             <span

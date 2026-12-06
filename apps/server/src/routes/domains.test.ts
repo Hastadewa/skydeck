@@ -21,7 +21,6 @@ afterEach(async () => {
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: 'v',
   supabaseToken: 's',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
@@ -32,11 +31,9 @@ const config: Config = {
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
 };
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({
     zones: [{ id: 'z1', name: 'toko.id', status: 'active', plan: 'Free' }],

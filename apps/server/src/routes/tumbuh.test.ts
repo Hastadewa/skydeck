@@ -16,14 +16,12 @@ import { registerTumbuh } from './tumbuh.js';
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: 'v',
   supabaseToken: 's',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
   domainsCacheTtlMs: 43_200_000,
   domainsFile: './domains.json',
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
   tumbuhCacheTtlMs: 300_000,
   authUsername: 'admin',
   authPasswordHash: 'hash',
@@ -39,7 +37,6 @@ const headers = {
 };
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({ zones: [], records: [] }),
   domains: async () => [],

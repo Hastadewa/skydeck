@@ -17,7 +17,6 @@ afterEach(async () => {
 });
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({ zones: [], records: [] }),
   domains: async () => [],
@@ -30,14 +29,12 @@ describe('/api/platforms/custom', () => {
     const config: Config = {
       port: 3000,
       host: '127.0.0.1',
-      vercelToken: 'v',
       supabaseToken: 's',
       cloudflareToken: 'c',
       cacheTtlMs: 300_000,
       domainsCacheTtlMs: 43_200_000,
       domainsFile: join(dir, 'domains.json'),
       usageCacheTtlMs: 1_800_000,
-      usageLimitsFile: './usage-limits.json',
       platformsFile: join(dir, 'platforms.json'),
       authUsername: 'admin',
       authPasswordHash: 'hash',
@@ -81,18 +78,16 @@ describe('/api/platforms/custom', () => {
       headers,
       payload: {
         name: 'Dailycare',
-        url: 'https://happyeducare.vercel.app',
+        url: 'https://daycare.hastadewa.my.id',
         domains: [],
         keywords: ['dailycare'],
         status: 'active',
-        vercelProjectId: 'prj_educare',
         supabaseProjectId: 'kjqhntqrzkxrtjsgsneo',
       },
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.json().data).toMatchObject({
       name: 'Dailycare',
-      vercelProjectId: 'prj_educare',
       supabaseProjectId: 'kjqhntqrzkxrtjsgsneo',
     });
 

@@ -3,15 +3,11 @@ import type {
   MonitorStatus,
   SupabaseProjectRow,
   UsageReport,
-  VercelProjectRow,
 } from '@skydeck/shared';
 
 export interface Summary {
   totalProjects: number;
   healthy: number;
-  building: number;
-  failed: number;
-  neverDeployed: number;
   expiringSoon: number;
   domainBuckets: { under30: number; mid: number; far: number; unknown: number };
   platformErrors: number;
@@ -26,7 +22,6 @@ export interface AttentionItem {
 }
 
 export interface SummaryInput {
-  vercel: VercelProjectRow[];
   supabase: SupabaseProjectRow[];
   domains: DomainRow[];
   errors: string[];
@@ -34,11 +29,7 @@ export interface SummaryInput {
   monitors?: MonitorStatus[] | null;
 }
 
-const IN_PROGRESS = new Set(['BUILDING', 'QUEUED', 'INITIALIZING']);
-
-export function summarize({ vercel, supabase, domains, errors }: SummaryInput): Summary {
-  const deployStates = vercel.map((project) => project.latestDeployment?.state ?? null);
-
+export function summarize({ supabase, domains, errors }: SummaryInput): Summary {
   const domainBuckets = { under30: 0, mid: 0, far: 0, unknown: 0 };
 
   for (const row of domains) {
@@ -49,20 +40,15 @@ export function summarize({ vercel, supabase, domains, errors }: SummaryInput): 
   }
 
   return {
-    totalProjects: vercel.length + supabase.length,
-    healthy:
-      deployStates.filter((state) => state === 'READY').length +
-      supabase.filter((project) => project.status === 'ACTIVE_HEALTHY').length,
-    building: deployStates.filter((state) => state !== null && IN_PROGRESS.has(state)).length,
-    failed: deployStates.filter((state) => state === 'ERROR').length,
-    neverDeployed: deployStates.filter((state) => state === null).length,
+    totalProjects: supabase.length,
+    healthy: supabase.filter((project) => project.status === 'ACTIVE_HEALTHY').length,
     expiringSoon: domainBuckets.under30,
     domainBuckets,
     platformErrors: errors.length,
   };
 }
 
-const PLATFORMS = ['Vercel', 'Supabase', 'Cloudflare', 'Domain'] as const;
+const PLATFORMS = ['Supabase', 'Cloudflare', 'Domain'] as const;
 
 function splitError(error: string): { label: string; detail: string } {
   const lower = error.toLowerCase();
@@ -79,18 +65,6 @@ function splitError(error: string): { label: string; detail: string } {
 
 export function attentionItems(input: SummaryInput): AttentionItem[] {
   const items: AttentionItem[] = [];
-
-  for (const project of input.vercel) {
-    if (project.latestDeployment?.state === 'ERROR') {
-      items.push({
-        key: `deploy-${project.id}`,
-        label: project.name,
-        detail: 'deploy terakhir gagal',
-        tone: 'danger',
-        href: project.dashboardUrl,
-      });
-    }
-  }
 
   const expiring = input.domains
     .filter((row) => row.daysLeft !== null && row.daysLeft < 30)
@@ -110,8 +84,7 @@ export function attentionItems(input: SummaryInput): AttentionItem[] {
   if (input.usage?.providers) {
     for (const provider of input.usage.providers) {
       if (!provider.available) continue;
-      const baseName = provider.provider === 'vercel' ? 'Vercel' : 'Supabase';
-      const provName = provider.accountLabel ? `${baseName} (${provider.accountLabel})` : baseName;
+      const provName = provider.accountLabel ? `Supabase (${provider.accountLabel})` : 'Supabase';
       for (const metric of provider.metrics) {
         if (metric.percent !== null && metric.percent >= 90) {
           items.push({

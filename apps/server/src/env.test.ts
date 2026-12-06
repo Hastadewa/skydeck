@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { loadConfig } from './env.js';
 
 const base = {
-  VERCEL_TOKEN: 'v',
   SUPABASE_TOKEN: 's',
   CLOUDFLARE_TOKEN: 'c',
   AUTH_USERNAME: 'admin',
@@ -18,7 +17,7 @@ describe('loadConfig', () => {
     expect(config.cacheTtlMs).toBe(300_000);
     expect(config.domainsCacheTtlMs).toBe(43_200_000);
     expect(config.domainsFile).toBe('./domains.json');
-    expect(config.vercelToken).toBe('v');
+    expect(config.supabaseToken).toBe('s');
   });
 
   it('membaca nilai env yang diberikan', () => {
@@ -29,10 +28,10 @@ describe('loadConfig', () => {
   });
 
   it('mengizinkan token platform kosong agar section gagal sendiri', () => {
-    const { VERCEL_TOKEN: _drop, ...rest } = base;
+    const { SUPABASE_TOKEN: _drop, ...rest } = base;
     const config = loadConfig(rest);
 
-    expect(config.vercelToken).toBe('');
+    expect(config.supabaseToken).toBe('');
   });
 
   it('melempar error yang menyebut AUTH_USERNAME bila kosong', () => {

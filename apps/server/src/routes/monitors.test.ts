@@ -18,7 +18,6 @@ afterEach(async () => {
 });
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({ zones: [], records: [] }),
   domains: async () => [],
@@ -31,14 +30,12 @@ describe('/api/monitors', () => {
     const config: Config = {
       port: 3000,
       host: '127.0.0.1',
-      vercelToken: 'v',
       supabaseToken: 's',
       cloudflareToken: 'c',
       cacheTtlMs: 300_000,
       domainsCacheTtlMs: 43_200_000,
       domainsFile: join(dir, 'domains.json'),
       usageCacheTtlMs: 1_800_000,
-      usageLimitsFile: './usage-limits.json',
       monitorsFile: join(dir, 'monitors.json'),
       authUsername: 'admin',
       authPasswordHash: 'hash',

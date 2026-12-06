@@ -22,8 +22,6 @@ const REQUIRED = ['AUTH_USERNAME', 'AUTH_PASSWORD_HASH'] as const;
 export interface Config {
   port: number;
   host: string;
-  vercelToken: string;
-  vercelTeamId?: string;
   supabaseToken: string;
   cloudflareToken: string;
   r2AccountId?: string;
@@ -34,7 +32,6 @@ export interface Config {
   domainsCacheTtlMs: number;
   domainsFile: string;
   usageCacheTtlMs: number;
-  usageLimitsFile: string;
   accountsFile?: string;
   monitorsFile?: string;
   platformsFile?: string;
@@ -74,8 +71,6 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: env.PORT,
     host: raw.HOST || '127.0.0.1',
-    vercelToken: raw.VERCEL_TOKEN ?? '',
-    ...(raw.VERCEL_TEAM_ID ? { vercelTeamId: raw.VERCEL_TEAM_ID } : {}),
     supabaseToken: raw.SUPABASE_TOKEN ?? '',
     cloudflareToken: raw.CLOUDFLARE_TOKEN ?? '',
     ...(raw.R2_ACCOUNT_ID?.trim() ? { r2AccountId: raw.R2_ACCOUNT_ID.trim() } : {}),
@@ -88,7 +83,6 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
     domainsCacheTtlMs: env.DOMAINS_CACHE_TTL_MS,
     domainsFile: raw.DOMAINS_FILE || './domains.json',
     usageCacheTtlMs: env.USAGE_CACHE_TTL_MS,
-    usageLimitsFile: raw.USAGE_LIMITS_FILE || './usage-limits.json',
     accountsFile: raw.ACCOUNTS_FILE || './accounts.json',
     monitorsFile: raw.MONITORS_FILE || './monitors.json',
     platformsFile: raw.PLATFORMS_FILE || './platforms.json',

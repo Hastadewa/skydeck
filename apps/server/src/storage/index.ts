@@ -190,8 +190,6 @@ export function createStorageService(
     Config,
     | 'cloudflareToken'
     | 'supabaseToken'
-    | 'vercelToken'
-    | 'vercelTeamId'
     | 'accountsFile'
     | 'storageFile'
     | 'r2AccountId'

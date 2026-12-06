@@ -34,7 +34,6 @@ import type {
   TumbuhOverview,
   TumbuhUserDetail,
   UsageReport,
-  VercelProjectRow,
 } from '@skydeck/shared';
 import { queryClient } from '../lib/queryClient.js';
 import { fetchApi, mutateApi } from './client.js';
@@ -49,7 +48,6 @@ interface ApiEndpointConfig {
 }
 
 const ENDPOINTS = {
-  vercel: { key: 'vercel', path: '/api/vercel', staleTime: FIVE_MINUTES_MS },
   supabase: { key: 'supabase', path: '/api/supabase', staleTime: FIVE_MINUTES_MS },
   cloudflare: { key: 'cloudflare', path: '/api/cloudflare', staleTime: FIVE_MINUTES_MS },
   domains: { key: 'domains', path: '/api/domains', staleTime: THIRTY_MINUTES_MS },
@@ -166,7 +164,6 @@ function shape<T>(endpoint: ApiEndpointConfig, query: ReturnType<typeof useApi<T
   };
 }
 
-export const useVercel = () => shape<VercelProjectRow[]>(ENDPOINTS.vercel, useApi(ENDPOINTS.vercel));
 export const useSupabase = () =>
   shape<SupabaseProjectRow[]>(ENDPOINTS.supabase, useApi(ENDPOINTS.supabase));
 export const useCloudflare = () =>
@@ -326,7 +323,6 @@ export function useUpdateEnv() {
       queryClient.setQueryData([ENDPOINTS.env.key], res);
       void forceFetch(ENDPOINTS.accounts);
       void forceFetch(ENDPOINTS.supabase);
-      void forceFetch(ENDPOINTS.vercel);
       void forceFetch(ENDPOINTS.cloudflare);
       void forceFetch(ENDPOINTS.usage);
       void queryClient.invalidateQueries({ queryKey: [ENDPOINTS.storage.key] });
@@ -388,13 +384,12 @@ export function useAddAccount() {
       provider: AccountProvider;
       label: string;
       token: string;
-      teamId?: string;
     }) => mutateApi<ManagedAccount>('/api/accounts', { method: 'POST', body: input }),
-    onSuccess: (res, vars) => {
+    onSuccess: (res) => {
       if (!res.ok) return;
       void forceFetch(ENDPOINTS.accounts);
       void forceFetch(ENDPOINTS.env);
-      void forceFetch(vars.provider === 'supabase' ? ENDPOINTS.supabase : ENDPOINTS.vercel);
+      void forceFetch(ENDPOINTS.supabase);
       void forceFetch(ENDPOINTS.usage);
     },
   });
@@ -407,11 +402,11 @@ export function useDeleteAccount() {
         `/api/accounts/${encodeURIComponent(provider)}/${encodeURIComponent(id)}`,
         { method: 'DELETE' },
       ),
-    onSuccess: (res, vars) => {
+    onSuccess: (res) => {
       if (!res.ok) return;
       void forceFetch(ENDPOINTS.accounts);
       void forceFetch(ENDPOINTS.env);
-      void forceFetch(vars.provider === 'supabase' ? ENDPOINTS.supabase : ENDPOINTS.vercel);
+      void forceFetch(ENDPOINTS.supabase);
       void forceFetch(ENDPOINTS.usage);
     },
   });
@@ -708,7 +703,6 @@ export function useReplyThreadsPost() {
 
 export function refreshAllQueries(): void {
   const core: ApiEndpointConfig[] = [
-    ENDPOINTS.vercel,
     ENDPOINTS.supabase,
     ENDPOINTS.cloudflare,
     ENDPOINTS.domains,

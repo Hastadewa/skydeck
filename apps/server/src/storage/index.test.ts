@@ -56,7 +56,6 @@ describe('createStorageService', () => {
       {
         cloudflareToken: 'cf_tok',
         supabaseToken: 'sb_tok',
-        vercelToken: '',
         accountsFile: join(dir, 'accounts.json'),
         storageFile: join(dir, 'storage.json'),
       },
@@ -108,7 +107,6 @@ describe('createStorageService', () => {
       {
         cloudflareToken: '',
         supabaseToken: '',
-        vercelToken: '',
         accountsFile: join(dir, 'accounts.json'),
         storageFile: join(dir, 'storage.json'),
         r2AccountId: 'acc999',
@@ -163,7 +161,6 @@ describe('createStorageService', () => {
       {
         cloudflareToken: '',
         supabaseToken: '',
-        vercelToken: '',
         accountsFile: join(dir, 'accounts.json'),
         storageFile: join(dir, 'storage.json'),
         r2AccountId: 'acc999',

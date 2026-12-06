@@ -17,14 +17,12 @@ import {
   Shield,
   Table2,
   Trash2,
-  Triangle,
   Users,
   X,
 } from 'lucide-react';
 import type {
   DomainHealthCheck,
   SupabaseProjectRow,
-  VercelProjectRow,
 } from '@skydeck/shared';
 import {
   useAddCustomPlatform,
@@ -38,17 +36,14 @@ import {
   useSupabaseDetail,
   useSystem,
   useUpdateCustomPlatform,
-  useVercel,
 } from '../api/queries.js';
 import { DetailPanelShimmer, RowListShimmer } from '../components/Shimmer.js';
 import { EmptyState } from '../components/States.js';
-import { StatusDot, type DeploymentStatus } from '../components/StatusDot.js';
 import { TumbuhLogo } from '../components/TumbuhLogo.js';
 import { formatBytes, formatDate, formatDays, timeAgo } from '../lib/format.js';
 import { buildPlatformList, type PlatformItem } from '../lib/platforms.js';
 import { formatDateTime } from '../lib/tumbuh.js';
 import { useUi } from '../lib/ui.js';
-import { partitionVercelDomains } from '../lib/vercel.js';
 
 function KpiCard({
   label,
@@ -123,12 +118,10 @@ function DomainHealthPill({
 
 function PlatformFormModal({
   editing,
-  vercelProjects,
   supabaseProjects,
   onClose,
 }: {
   editing: PlatformItem | null;
-  vercelProjects: VercelProjectRow[];
   supabaseProjects: SupabaseProjectRow[];
   onClose: () => void;
 }): ReactNode {
@@ -137,9 +130,6 @@ function PlatformFormModal({
 
   const [name, setName] = useState(editing?.name ?? '');
   const [url, setUrl] = useState(editing?.customEntry?.url ?? editing?.primaryUrl ?? '');
-  const [vercelProjectId, setVercelProjectId] = useState(
-    editing?.customEntry?.vercelProjectId ?? editing?.vercel?.id ?? '',
-  );
   const [supabaseProjectId, setSupabaseProjectId] = useState(
     editing?.customEntry?.supabaseProjectId ?? editing?.supabase?.id ?? '',
   );
@@ -171,7 +161,6 @@ function PlatformFormModal({
       keywords: kwList,
       status,
       ...(note.trim() ? { note: note.trim() } : {}),
-      ...(vercelProjectId ? { vercelProjectId } : {}),
       ...(supabaseProjectId ? { supabaseProjectId } : {}),
     };
 
@@ -245,23 +234,6 @@ function PlatformFormModal({
             </div>
 
             <div className="space-y-1">
-              <label className="text-[12px] text-muted">Hubungkan Project Vercel</label>
-              <select
-                value={vercelProjectId}
-                onChange={(e) => setVercelProjectId(e.target.value)}
-                className="w-full rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] text-ink focus:border-accent/50 focus:outline-none"
-              >
-                <option value="">— Tidak dihubungkan —</option>
-                {vercelProjects.map((vp) => (
-                  <option key={`${vp.accountId ?? 'def'}:${vp.id}`} value={vp.id}>
-                    {vp.name}
-                    {vp.accountLabel ? ` (${vp.accountLabel})` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1">
               <label className="text-[12px] text-muted">Hubungkan Project Supabase</label>
               <select
                 value={supabaseProjectId}
@@ -291,7 +263,7 @@ function PlatformFormModal({
             </div>
 
             <div className="space-y-1">
-              <label className="text-[12px] text-muted">Status (bila tanpa Vercel/Supabase)</label>
+              <label className="text-[12px] text-muted">Status (bila tanpa Supabase)</label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}
@@ -309,16 +281,10 @@ function PlatformFormModal({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="mis. Web di VPS atau digabung dengan project Vercel"
+              placeholder="mis. Hosting di Cloudflare Workers atau VPS"
               className="w-full rounded-[10px] border border-line bg-surface px-3 py-1.5 text-[12.5px] text-ink focus:border-accent/50 focus:outline-none"
             />
           </div>
-
-          <p className="text-[11px] text-muted">
-            Tips: Jika nama project Vercel & Supabase berbeda (mis. <span className="font-mono">educare</span> &{' '}
-            <span className="font-mono">dailycare</span>), pilih keduanya di atas agar otomatis
-            menyatu menjadi 1 kartu platform.
-          </p>
 
           <div className="flex justify-end gap-2 pt-2">
             <button
@@ -592,14 +558,10 @@ function PlatformDetailPanel({
   onEdit: (item: PlatformItem) => void;
   onDeleteCustom?: (id: string) => void;
 }): ReactNode {
-  const dom = item.vercel ? partitionVercelDomains(item.vercel.domains) : null;
   const primaryHost = item.primaryUrl
     ? item.primaryUrl.replace(/^https?:\/\//, '').split('/')[0]?.toLowerCase() ?? ''
     : '';
-  const customHosts = [...(dom?.custom ?? []), ...(primaryHost ? [primaryHost] : [])].filter(
-    Boolean,
-  );
-  const uniqueCustomHosts = [...new Set(customHosts.map((h) => h.toLowerCase()))];
+  const uniqueCustomHosts = primaryHost ? [primaryHost] : [];
   const deadDomains = uniqueCustomHosts
     .map((h) => healthByHost.get(h))
     .filter((h): h is DomainHealthCheck => Boolean(h && h.state === 'inactive_dns'));
@@ -613,7 +575,7 @@ function PlatformDetailPanel({
           ) : !item.primaryUrl ? (
             <span>
               Belum ada URL web terhubung. Klik <strong className="text-ink">Edit / Atur URL</strong>{' '}
-              untuk mengisi URL web atau menghubungkan ke project Vercel.
+              untuk mengisi URL web platform ini.
             </span>
           ) : null}
         </div>
@@ -647,7 +609,7 @@ function PlatformDetailPanel({
               className="inline-flex items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1 text-[11.5px] text-muted hover:border-danger/40 hover:text-danger"
             >
               <Trash2 size={11} />
-              {item.vercel || item.supabase ? 'Reset tautan' : 'Hapus'}
+              {item.supabase ? 'Reset tautan' : 'Hapus'}
             </button>
           ) : null}
         </div>
@@ -668,78 +630,8 @@ function PlatformDetailPanel({
         {/* Aktivitas User & Update Terakhir + Detail Supabase */}
         {item.supabase ? <SupabaseActivityAndDetail item={item} /> : null}
 
-        {/* Web / Vercel atau URL Kustom */}
-        {item.vercel ? (
-          <div className="space-y-2.5 rounded-xl border border-line bg-surface p-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Triangle size={14} className="text-muted" />
-                <span className="text-[12px] font-semibold text-ink">Web · Vercel</span>
-                <StatusDot
-                  state={(item.vercel.latestDeployment?.state ?? 'unknown') as DeploymentStatus}
-                />
-                {item.vercel.accountLabel ? (
-                  <span className="rounded-full bg-track px-1.5 py-0.5 text-[10px] text-muted">
-                    {item.vercel.accountLabel}
-                  </span>
-                ) : null}
-              </div>
-
-              <a
-                href={item.vercel.dashboardUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 rounded-lg border border-line px-2 py-0.5 text-[11px] text-muted hover:text-ink"
-              >
-                Vercel
-                <ArrowUpRight size={11} />
-              </a>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted">
-              <span>Framework: {item.vercel.framework ?? '—'}</span>
-              <span>·</span>
-              <span>
-                Update deploy terakhir:{' '}
-                <strong className="font-medium text-ink">
-                  {item.vercel.latestDeployment
-                    ? `${timeAgo(item.vercel.latestDeployment.createdAt)} (${formatDate(item.vercel.latestDeployment.createdAt)})`
-                    : 'belum pernah'}
-                </strong>
-              </span>
-            </div>
-
-            {dom && (dom.custom.length > 0 || dom.vercelPrimary.length > 0) ? (
-              <div className="space-y-1.5 pt-0.5">
-                {[...dom.custom, ...dom.vercelPrimary].map((d) => {
-                  const health = healthByHost.get(d.toLowerCase());
-                  const isDead = health?.state === 'inactive_dns';
-                  return (
-                    <div
-                      key={d}
-                      className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11.5px] ${
-                        isDead ? 'border-danger/40 bg-danger/5' : 'border-line/70 bg-surface2/30'
-                      }`}
-                    >
-                      <a
-                        href={`https://${d}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className={`inline-flex min-w-0 items-center gap-1.5 break-all font-mono ${
-                          isDead ? 'text-danger line-through' : 'text-ink hover:text-accent'
-                        }`}
-                      >
-                        <Globe size={11} className="shrink-0" />
-                        {d}
-                      </a>
-                      <DomainHealthPill health={health} />
-                    </div>
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-        ) : item.primaryUrl ? (
+        {/* URL Web Kustom */}
+        {item.primaryUrl ? (
           <div className="space-y-2.5 rounded-xl border border-line bg-surface p-3.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -901,7 +793,6 @@ function PlatformDetailPanel({
 
 export function PlatformsPage(): ReactNode {
   const { search, refreshAll } = useUi();
-  const vercel = useVercel();
   const supabase = useSupabase();
   const cloudflare = useCloudflare();
   const domains = useDomains();
@@ -915,13 +806,11 @@ export function PlatformsPage(): ReactNode {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<PlatformItem | null>(null);
 
-  const vercelProjects = vercel.data?.ok ? vercel.data.data : [];
   const supabaseProjects = supabase.data?.ok ? supabase.data.data : [];
 
   const platforms = useMemo(
     () =>
       buildPlatformList({
-        vercel: vercelProjects,
         supabase: supabaseProjects,
         cloudflare: cloudflare.data?.ok ? cloudflare.data.data : null,
         domains: domains.data?.ok ? domains.data.data : [],
@@ -930,7 +819,6 @@ export function PlatformsPage(): ReactNode {
         custom: custom.data?.ok ? custom.data.data : [],
       }),
     [
-      vercelProjects,
       supabaseProjects,
       cloudflare.data,
       domains.data,
@@ -946,11 +834,6 @@ export function PlatformsPage(): ReactNode {
       if (p.primaryUrl) {
         const host = p.primaryUrl.replace(/^https?:\/\//, '').split('/')[0];
         if (host) hosts.add(host.toLowerCase());
-      }
-      if (p.vercel) {
-        const dom = partitionVercelDomains(p.vercel.domains);
-        for (const c of dom.custom) hosts.add(c.toLowerCase());
-        for (const vp of dom.vercelPrimary) hosts.add(vp.toLowerCase());
       }
     }
     return [...hosts];
@@ -986,7 +869,6 @@ export function PlatformsPage(): ReactNode {
       const haystack = [
         item.name,
         item.primaryUrl ?? '',
-        item.vercel?.accountLabel ?? '',
         item.supabase?.accountLabel ?? '',
         item.cloudflareRecords.map((r) => r.name).join(' '),
       ]
@@ -997,7 +879,6 @@ export function PlatformsPage(): ReactNode {
   }, [platforms, statusFilter, search]);
 
   const isFetching =
-    vercel.isFetching ||
     supabase.isFetching ||
     cloudflare.isFetching ||
     domainHealthQuery.isFetching;
@@ -1092,7 +973,7 @@ export function PlatformsPage(): ReactNode {
         ))}
       </div>
 
-      {platforms.length === 0 && (vercel.isFetching || supabase.isFetching) ? (
+      {platforms.length === 0 && supabase.isFetching ? (
         <RowListShimmer rows={5} />
       ) : visible.length === 0 ? (
         <EmptyState
@@ -1207,12 +1088,6 @@ export function PlatformsPage(): ReactNode {
                         <ArrowUpRight size={11} />
                       </a>
                     ) : null}
-                    {item.vercel ? (
-                      <span className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-0.5 text-muted">
-                        <Triangle size={10} />
-                        Vercel
-                      </span>
-                    ) : null}
                     {item.supabase ? (
                       <span className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-0.5 text-muted">
                         <Database size={10} />
@@ -1252,7 +1127,6 @@ export function PlatformsPage(): ReactNode {
         <PlatformFormModal
           key={editing?.key ?? 'new'}
           editing={editing}
-          vercelProjects={vercelProjects}
           supabaseProjects={supabaseProjects}
           onClose={() => setModalOpen(false)}
         />

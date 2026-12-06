@@ -31,7 +31,6 @@ describe('createAccountStore', () => {
     const accountsFile = await makeTempFile();
     const store = createAccountStore({
       supabaseToken: 'sbp_envtoken1234',
-      vercelToken: 'vcp_envtoken9876',
       accountsFile,
     });
 

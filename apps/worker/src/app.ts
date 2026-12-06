@@ -20,7 +20,6 @@ import type {
   SystemMetrics,
   TrafficOverview,
   UsageReport,
-  VercelProjectRow,
 } from '@skydeck/shared';
 import { SESSION_COOKIE, signSession, verifySession } from '../../server/src/auth/session.js';
 import { createTtlCache, type TtlCache } from '../../server/src/cache.js';
@@ -63,7 +62,6 @@ import {
   toThreadsConnectionStatus,
   type StoredThreadsAuth,
 } from '../../server/src/providers/threads-api.js';
-import { getVercelProjects } from '../../server/src/providers/vercel.js';
 import {
   clampTrafficDays,
   recentTrafficDateKeys,
@@ -81,7 +79,6 @@ import {
   summarizeStorageObjects,
 } from '../../server/src/storage/s3.js';
 import { getSupabaseUsage } from '../../server/src/usage/supabase.js';
-import { getVercelUsage } from '../../server/src/usage/vercel.js';
 import { verifyEdgePassphrase } from './auth.js';
 import {
   buildWorkerEnvEntries,
@@ -104,24 +101,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 
-const DEFAULT_USAGE_LIMITS = {
-  vercel: {
-    bandwidthBytes: 100_000_000_000,
-    requests: 1_000_000,
-    functionInvocations: 1_000_000,
-  },
-};
-
 const storedAccountSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
   token: z.string().min(1),
-  teamId: z.string().optional(),
 });
 
 const accountsFileSchema = z.object({
   supabase: z.array(storedAccountSchema).default([]),
-  vercel: z.array(storedAccountSchema).default([]),
 });
 
 const domainEntrySchema = z.object({
@@ -138,7 +125,6 @@ const customPlatformSchema = z.object({
   keywords: z.array(z.string().trim().min(1)).default([]),
   status: z.enum(['active', 'inactive']).default('active'),
   note: z.string().trim().max(240).optional(),
-  vercelProjectId: z.string().trim().max(120).optional(),
   supabaseProjectId: z.string().trim().max(120).optional(),
 });
 
@@ -179,7 +165,6 @@ interface AccountRecord {
   provider: AccountProvider;
   label: string;
   token: string;
-  teamId?: string;
   source: 'env' | 'file';
 }
 
@@ -311,23 +296,13 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
           source: 'env',
         });
       }
-      if ((!provider || provider === 'vercel') && config.vercelToken.trim()) {
-        list.push({
-          id: 'env-default',
-          provider: 'vercel',
-          label: 'Akun Utama',
-          token: config.vercelToken.trim(),
-          ...(config.vercelTeamId ? { teamId: config.vercelTeamId } : {}),
-          source: 'env',
-        });
-      }
       return list;
     }
 
     async function readFile() {
-      const raw = await state.getJson<unknown>('state/accounts.json', { supabase: [], vercel: [] });
+      const raw = await state.getJson<unknown>('state/accounts.json', { supabase: [] });
       const parsed = accountsFileSchema.safeParse(raw);
-      return parsed.success ? parsed.data : { supabase: [], vercel: [] };
+      return parsed.success ? parsed.data : { supabase: [] };
     }
 
     async function list(provider?: AccountProvider): Promise<AccountRecord[]> {
@@ -338,11 +313,6 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
           extra.push({ ...item, provider: 'supabase', source: 'file' });
         }
       }
-      if (!provider || provider === 'vercel') {
-        for (const item of stored.vercel) {
-          extra.push({ ...item, provider: 'vercel', source: 'file' });
-        }
-      }
       return [...envAccounts(provider), ...extra];
     }
 
@@ -350,7 +320,6 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       id: r.id,
       provider: r.provider,
       label: r.label,
-      ...(r.teamId ? { teamId: r.teamId } : {}),
       tokenHint: maskSecret(r.token),
       source: r.source,
     });
@@ -367,14 +336,12 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
         provider: AccountProvider;
         label: string;
         token: string;
-        teamId?: string;
       }): Promise<ManagedAccount> {
         const stored = await readFile();
         const entry = {
           id: makeId('acc', input.label),
           label: input.label.trim(),
           token: input.token.trim(),
-          ...(input.teamId?.trim() ? { teamId: input.teamId.trim() } : {}),
         };
         stored[input.provider].push(entry);
         await state.putJson('state/accounts.json', stored);
@@ -515,28 +482,6 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       );
     }
   }
-
-  // Vercel
-  app.get('/api/vercel', async (c) => {
-    const state = getState(c.env);
-    const config = await loadRuntimeConfig(c.env, state);
-    const accounts = createAccounts(config, state);
-    return cachedJson<VercelProjectRow[]>(c, 'vercel', config.cacheTtlMs, async () => {
-      const list = await accounts.list('vercel');
-      if (list.length === 0) throw new UpstreamError('unconfigured', 'Token Vercel belum diisi');
-      const results = await Promise.all(
-        list.map(async (acc) => {
-          const rows = await getVercelProjects({
-            token: acc.token,
-            ...(acc.teamId ? { teamId: acc.teamId } : {}),
-            fetchJson,
-          });
-          return rows.map((row) => ({ ...row, accountId: acc.id, accountLabel: acc.label }));
-        }),
-      );
-      return results.flat();
-    });
-  });
 
   // Supabase
   app.get('/api/supabase', async (c) => {
@@ -714,28 +659,14 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
     const config = await loadRuntimeConfig(c.env, state);
     const accounts = createAccounts(config, state);
     return cachedJson<UsageReport>(c, 'usage', config.usageCacheTtlMs, async () => {
-      const [vercelList, supabaseList] = await Promise.all([
-        accounts.list('vercel'),
-        accounts.list('supabase'),
-      ]);
-      const vercelProviders = await Promise.all(
-        vercelList.map(async (acc) => {
-          const u = await getVercelUsage({
-            token: acc.token,
-            ...(acc.teamId ? { teamId: acc.teamId } : {}),
-            limits: DEFAULT_USAGE_LIMITS,
-            fetchJson,
-          });
-          return { ...u, accountId: acc.id, accountLabel: acc.label };
-        }),
-      );
+      const supabaseList = await accounts.list('supabase');
       const supabaseProviders = await Promise.all(
         supabaseList.map(async (acc) => {
           const u = await getSupabaseUsage({ token: acc.token, fetchJson });
           return { ...u, accountId: acc.id, accountLabel: acc.label };
         }),
       );
-      return { providers: [...vercelProviders, ...supabaseProviders] };
+      return { providers: supabaseProviders };
     });
   });
 
@@ -1307,7 +1238,6 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       keywords: parsed.data.keywords,
       status: parsed.data.status,
       ...(parsed.data.note ? { note: parsed.data.note } : {}),
-      ...(parsed.data.vercelProjectId ? { vercelProjectId: parsed.data.vercelProjectId } : {}),
       ...(parsed.data.supabaseProjectId ? { supabaseProjectId: parsed.data.supabaseProjectId } : {}),
     };
     items.push(created);
@@ -1335,7 +1265,6 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       keywords: parsed.data.keywords,
       status: parsed.data.status,
       ...(parsed.data.note ? { note: parsed.data.note } : {}),
-      ...(parsed.data.vercelProjectId ? { vercelProjectId: parsed.data.vercelProjectId } : {}),
       ...(parsed.data.supabaseProjectId ? { supabaseProjectId: parsed.data.supabaseProjectId } : {}),
     };
     items[idx] = updated;
@@ -1734,16 +1663,14 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       provider?: unknown;
       label?: unknown;
       token?: unknown;
-      teamId?: unknown;
     };
-    const provider = body.provider === 'supabase' || body.provider === 'vercel' ? body.provider : null;
+    const provider = body.provider === 'supabase' ? body.provider : null;
     const label = typeof body.label === 'string' ? body.label.trim() : '';
     const token = typeof body.token === 'string' ? body.token.trim() : '';
-    const teamId = typeof body.teamId === 'string' ? body.teamId.trim() : undefined;
     if (!provider || !label || token.length < 4) {
       return c.json({ ok: false, error: { code: 'bad_request', message: 'Data akun tidak valid' } }, 400);
     }
-    const created = await accounts.add({ provider, label, token, ...(teamId ? { teamId } : {}) });
+    const created = await accounts.add({ provider, label, token });
     cache.clear();
     return c.json({ ok: true, data: created, fetchedAt: new Date().toISOString() }, 201);
   });
@@ -1754,7 +1681,7 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
     const accounts = createAccounts(config, state);
     const provider = c.req.param('provider');
     const id = c.req.param('id');
-    if (provider !== 'supabase' && provider !== 'vercel') {
+    if (provider !== 'supabase') {
       return c.json({ ok: false, error: { code: 'bad_request', message: 'Provider tidak dikenal' } }, 400);
     }
     const res = await accounts.remove(provider, id);

@@ -25,18 +25,19 @@ describe('highestUsage', () => {
     expect(highestUsage({ providers: [] })).toBeNull();
   });
 
-  it('menemukan metrik dengan persentase tertinggi di antara provider aktif', () => {
+  it('menemukan metrik dengan persentase tertinggi di antara akun Supabase aktif', () => {
     const report: UsageReport = {
       providers: [
         {
-          provider: 'vercel',
-          plan: 'Hobby',
+          provider: 'supabase',
+          accountLabel: 'Akun Utama',
+          plan: 'Free',
           available: true,
           error: null,
-          periodLabel: '30 hari terakhir',
+          periodLabel: '24 jam terakhir',
           metrics: [
-            { key: 'transfer', label: 'Transfer keluar', used: 10, limit: 100, unit: 'bytes', percent: 10 },
-            { key: 'requests', label: 'Request CDN', used: 85, limit: 100, unit: 'count', percent: 85 },
+            { key: 'disk', label: 'Disk database', used: 10, limit: 100, unit: 'bytes', percent: 10 },
+            { key: 'requests', label: 'Request API', used: 85, limit: 100, unit: 'count', percent: 85 },
           ],
           projects: [],
           series: [],
@@ -69,13 +70,14 @@ describe('highestUsage', () => {
     const report: UsageReport = {
       providers: [
         {
-          provider: 'vercel',
+          provider: 'supabase',
+          accountLabel: 'Rusak',
           plan: null,
           available: false,
-          error: 'Token Vercel belum diisi',
-          periodLabel: '30 hari terakhir',
+          error: 'Token Supabase belum diisi',
+          periodLabel: '24 jam terakhir',
           metrics: [
-            { key: 'transfer', label: 'Transfer', used: 99, limit: 100, unit: 'bytes', percent: 99 },
+            { key: 'disk', label: 'Disk', used: 99, limit: 100, unit: 'bytes', percent: 99 },
           ],
           projects: [],
           series: [],

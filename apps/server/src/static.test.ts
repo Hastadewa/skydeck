@@ -9,7 +9,6 @@ import type { Providers } from './providers/index.js';
 const config: Config = {
   port: 3000,
   host: '127.0.0.1',
-  vercelToken: 'v',
   supabaseToken: 's',
   cloudflareToken: 'c',
   cacheTtlMs: 300_000,
@@ -20,11 +19,9 @@ const config: Config = {
   authSecret: 'x'.repeat(32),
   authSessionDays: 7,
   usageCacheTtlMs: 1_800_000,
-  usageLimitsFile: './usage-limits.json',
 };
 
 const providers: Providers = {
-  vercel: async () => [],
   supabase: async () => [],
   cloudflare: async () => ({ zones: [], records: [] }),
   domains: async () => [],
@@ -64,7 +61,7 @@ describe('penyajian SPA', () => {
 
   it('tetap membalas 401 untuk API tanpa sesi', async () => {
     const app = buildApp({ config, providers, webDist });
-    const res = await app.inject({ method: 'GET', url: '/api/vercel' });
+    const res = await app.inject({ method: 'GET', url: '/api/supabase' });
 
     expect(res.statusCode).toBe(401);
     await app.close();

@@ -4,23 +4,20 @@ import type { AccountStore } from '../accounts/store.js';
 import type { TtlCache } from '../cache.js';
 
 const addAccountSchema = z.object({
-  provider: z.enum(['supabase', 'vercel']),
+  provider: z.enum(['supabase']),
   label: z.string().trim().min(1, 'Label akun wajib diisi').max(60),
   token: z.string().trim().min(4, 'Token terlalu pendek').max(512),
-  teamId: z.string().trim().max(120).optional(),
 });
 
 const paramsSchema = z.object({
-  provider: z.enum(['supabase', 'vercel']),
+  provider: z.enum(['supabase']),
   id: z.string().min(1).max(80),
 });
 
-function invalidateProviderCaches(cache: TtlCache, provider: 'supabase' | 'vercel'): void {
+function invalidateProviderCaches(cache: TtlCache, provider: 'supabase'): void {
   cache.delete?.(provider);
   cache.delete?.('usage');
-  if (provider === 'supabase') {
-    cache.deletePrefix?.('supabase:detail:');
-  }
+  cache.deletePrefix?.('supabase:detail:');
 }
 
 export function registerAccounts(
@@ -50,7 +47,6 @@ export function registerAccounts(
       provider: parsed.data.provider,
       label: parsed.data.label,
       token: parsed.data.token,
-      ...(parsed.data.teamId ? { teamId: parsed.data.teamId } : {}),
     });
 
     invalidateProviderCaches(cache, parsed.data.provider);

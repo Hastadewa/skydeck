@@ -29,7 +29,7 @@ export function highestUsage(report: UsageReport | null | undefined): HighestUsa
 
   for (const provider of report.providers) {
     if (!provider.available) continue;
-    const providerName = provider.provider === 'vercel' ? 'Vercel' : 'Supabase';
+    const providerName = 'Supabase';
     const accountLabel = provider.accountLabel ?? null;
 
     for (const metric of provider.metrics) {
