@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -10,7 +9,6 @@ import {
   MousePointerClick,
   RefreshCw,
   Search,
-  Settings,
   ShieldCheck,
   TrendingUp,
   Users,
@@ -319,6 +317,10 @@ function GscSection({
   const siteParam = encodeURIComponent(gsc?.siteUrl || 'sc-domain:hastadewa.my.id');
   const gscLinks = [
     {
+      label: 'Overview',
+      href: `https://search.google.com/search-console?resource_id=${siteParam}`,
+    },
+    {
       label: 'Performance',
       href: `https://search.google.com/search-console/performance/search-analytics?resource_id=${siteParam}`,
     },
@@ -347,19 +349,18 @@ function GscSection({
               {gsc?.siteUrl ?? 'sc-domain:hastadewa.my.id'}
             </span>
           </div>
-          <p className="mt-0.5 text-[12px] text-muted">
-            Performa pencarian organik Google (klik, impresi, CTR, posisi keyword) & pintasan cepat GSC.
-          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1 text-[12px] text-muted hover:text-ink"
-        >
-          <RefreshCw size={12} className={isFetching ? 'motion-safe:animate-spin' : undefined} />
-          Segarkan GSC
-        </button>
+        {gsc?.configured ? (
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="inline-flex items-center gap-1.5 rounded-[10px] border border-line bg-surface px-2.5 py-1 text-[12px] text-muted hover:text-ink"
+          >
+            <RefreshCw size={12} className={isFetching ? 'motion-safe:animate-spin' : undefined} />
+            Segarkan GSC
+          </button>
+        ) : null}
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
@@ -377,41 +378,7 @@ function GscSection({
         ))}
       </div>
 
-      {!gsc ? (
-        <div className="mt-4">
-          <CardRowsShimmer rows={3} />
-        </div>
-      ) : !gsc.configured ? (
-        <div className="mt-4 rounded-xl border border-dashed border-line bg-surface2/60 p-4 text-[12.5px]">
-          <p className="font-medium text-ink">
-            Hubungkan Google Search Console API untuk melihat keyword & klik organik langsung di sini
-          </p>
-          <ol className="mt-2 list-decimal space-y-1 pl-4 text-muted">
-            <li>
-              Buat <strong>Service Account</strong> di Google Cloud Console & aktifkan{' '}
-              <em>Google Search Console API</em>.
-            </li>
-            <li>
-              Tambahkan email Service Account sebagai pengguna <em>Restricted</em> di Google Search Console
-              untuk properti <code className="font-mono text-ink">{gsc.siteUrl}</code>.
-            </li>
-            <li>
-              Isi <code className="font-mono text-ink">GSC_CLIENT_EMAIL</code> dan{' '}
-              <code className="font-mono text-ink">GSC_PRIVATE_KEY</code> di halaman Pengaturan (atau
-              Cloudflare Worker Secrets).
-            </li>
-          </ol>
-          <div className="mt-3">
-            <Link
-              to="/settings"
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-accent/40 bg-accent-soft px-3 py-1.5 text-[12px] font-medium text-accent-ink hover:opacity-90"
-            >
-              <Settings size={13} />
-              Buka Pengaturan Kredensial
-            </Link>
-          </div>
-        </div>
-      ) : gsc.error ? (
+      {!gsc || !gsc.configured ? null : gsc.error ? (
         <div className="mt-4">
           <SectionError message={gsc.error} onRetry={onRefresh} />
         </div>
