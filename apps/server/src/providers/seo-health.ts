@@ -25,16 +25,13 @@ function extractXmlLocs(xml: string): string[] {
 
 export async function checkSeoHealth({
   domain = 'hastadewa.my.id',
-  controlTowerHost = 'tower.hastadewa.my.id',
   fetchFn = fetch,
 }: {
   domain?: string;
-  controlTowerHost?: string;
   fetchFn?: typeof fetch;
 } = {}): Promise<SeoHealthOverview> {
   const checkedAt = new Date().toISOString();
   const siteBase = `https://${domain}`;
-  const towerBase = `https://${controlTowerHost}`;
   const checks: SeoCheckItem[] = [];
   let gscVerificationFound = false;
   let sitemapUrls: string[] = [];
@@ -178,48 +175,54 @@ export async function checkSeoHealth({
     });
   }
 
-  // 4. Private Control Tower robots.txt shield
-  const towerRobotsUrl = `${towerBase}/robots.txt`;
+  // 4. Homepage canonical & indexable meta robots on main domain
+  const homepageUrl = `${siteBase}/`;
   try {
-    const res = await fetchFn(towerRobotsUrl, { signal: AbortSignal.timeout(8_000) });
-    const body = await res.text();
-    const hasHtml = /<!doctype\s+html|<html[\s>]/i.test(body);
-    const disallowsAll = /user-agent:\s*\*[\s\S]{0,120}disallow:\s*\/\s*$/im.test(body);
+    const res = await fetchFn(homepageUrl, { signal: AbortSignal.timeout(8_000) });
+    const html = await res.text();
+    const canonicalMatch = /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i.exec(html);
+    const robotsMatch = /<meta[^>]+name=["']robots["'][^>]+content=["']([^"']+)["']/i.exec(html);
+    const canonical = canonicalMatch?.[1] ?? '';
+    const robotsMeta = robotsMatch?.[1] ?? '';
+    const isNoindex = /noindex/i.test(robotsMeta);
+    const canonicalMatches = canonical === homepageUrl;
 
-    if (!res.ok || hasHtml) {
+    if (!res.ok || isNoindex) {
       checks.push({
-        id: 'tower-robots',
-        label: `Proteksi robots.txt (${controlTowerHost})`,
+        id: 'main-canonical',
+        label: `Canonical & Meta Robots (${domain})`,
         status: 'error',
-        detail: hasHtml
-          ? 'robots.txt masih fallback ke HTML SPA — subdomain admin belum terlindungi'
+        detail: isNoindex
+          ? `Halaman utama memiliki meta noindex (${robotsMeta})`
           : `HTTP ${res.status}`,
-        url: towerRobotsUrl,
+        url: homepageUrl,
       });
-    } else if (!disallowsAll) {
+    } else if (!canonicalMatches) {
       checks.push({
-        id: 'tower-robots',
-        label: `Proteksi robots.txt (${controlTowerHost})`,
+        id: 'main-canonical',
+        label: `Canonical & Meta Robots (${domain})`,
         status: 'warn',
-        detail: 'robots.txt aktif tetapi belum memblokir seluruh crawl (Disallow: /)',
-        url: towerRobotsUrl,
+        detail: canonical
+          ? `Canonical saat ini: ${canonical}`
+          : 'Tag <link rel="canonical"> belum ditemukan',
+        url: homepageUrl,
       });
     } else {
       checks.push({
-        id: 'tower-robots',
-        label: `Proteksi robots.txt (${controlTowerHost})`,
+        id: 'main-canonical',
+        label: `Canonical & Meta Robots (${domain})`,
         status: 'ok',
-        detail: 'Subdomain Control Tower terblokir dari crawler (Disallow: /)',
-        url: towerRobotsUrl,
+        detail: `Canonical ${homepageUrl} cocok · meta robots: ${robotsMeta || 'index, follow (default)'}`,
+        url: homepageUrl,
       });
     }
   } catch (err) {
     checks.push({
-      id: 'tower-robots',
-      label: `Proteksi robots.txt (${controlTowerHost})`,
+      id: 'main-canonical',
+      label: `Canonical & Meta Robots (${domain})`,
       status: 'warn',
-      detail: err instanceof Error ? err.message : 'Gagal memeriksa robots.txt Control Tower',
-      url: towerRobotsUrl,
+      detail: err instanceof Error ? err.message : 'Gagal memeriksa halaman utama',
+      url: homepageUrl,
     });
   }
 
