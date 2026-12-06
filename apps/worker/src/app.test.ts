@@ -3,6 +3,7 @@ import { createWorkerApp } from './app.js';
 import { hashEdgePassphrase } from './auth.js';
 import type { WorkerBindings } from './config.js';
 import { createMemoryStateStore } from './state.js';
+import { trafficDailyObjectKey, wibDateKey } from '../../server/src/providers/traffic.js';
 
 const PASSPHRASE = 'langit cerah menara kontrol jaya';
 
@@ -161,5 +162,66 @@ describe('Control Tower Cloudflare Worker', () => {
 
     const crmAfter = await app.request('/api/platforms/tumbuh/crm', { headers: authHeaders }, env);
     expect(((await crmAfter.json()) as { data: Record<string, unknown> }).data).toEqual({});
+  });
+
+  it('membaca analitik traffic hastadewa.my.id dari R2 StateStore dan status GSC default', async () => {
+    const env = await makeTestEnv();
+    const today = wibDateKey(new Date());
+    const state = createMemoryStateStore({
+      [trafficDailyObjectKey(today)]: {
+        date: today,
+        pageviews: 15,
+        visitorHashes: ['a1', 'b2', 'c3'],
+        paths: { '/': 12, '/solusi/tumbuh/': 3 },
+        referrers: { 'threads.com': 2, direct: 1 },
+        devices: { mobile: 2, tablet: 0, desktop: 1 },
+        countries: { ID: 3 },
+        events: { cta_tumbuh_story_home: 2 },
+        updatedAt: new Date().toISOString(),
+      },
+    });
+    const app = createWorkerApp({ state });
+
+    const login = await app.request(
+      '/api/auth/login',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ passphrase: PASSPHRASE }),
+      },
+      env,
+    );
+    const cookie = login.headers.get('set-cookie')?.match(/sd_session=([^;]+)/)?.[1];
+    const authHeaders = { cookie: `sd_session=${cookie}` };
+
+    const trafficRes = await app.request('/api/traffic?days=7', { headers: authHeaders }, env);
+    expect(trafficRes.status).toBe(200);
+    const trafficBody = (await trafficRes.json()) as {
+      ok: boolean;
+      data: {
+        site: string;
+        days: number;
+        totals: { pageviews: number; uniqueVisitors: number; ctaClicks: number; todayPageviews: number };
+        topReferrers: Array<{ label: string; count: number }>;
+      };
+    };
+    expect(trafficBody.ok).toBe(true);
+    expect(trafficBody.data.site).toBe('hastadewa.my.id');
+    expect(trafficBody.data.days).toBe(7);
+    expect(trafficBody.data.totals.pageviews).toBe(15);
+    expect(trafficBody.data.totals.uniqueVisitors).toBe(3);
+    expect(trafficBody.data.totals.ctaClicks).toBe(2);
+    expect(trafficBody.data.totals.todayPageviews).toBe(15);
+    expect(trafficBody.data.topReferrers[0]).toEqual({ label: 'threads.com', count: 2 });
+
+    const gscRes = await app.request('/api/traffic/gsc?days=28', { headers: authHeaders }, env);
+    expect(gscRes.status).toBe(200);
+    const gscBody = (await gscRes.json()) as {
+      ok: boolean;
+      data: { configured: boolean; siteUrl: string };
+    };
+    expect(gscBody.ok).toBe(true);
+    expect(gscBody.data.configured).toBe(false);
+    expect(gscBody.data.siteUrl).toBe('sc-domain:hastadewa.my.id');
   });
 });

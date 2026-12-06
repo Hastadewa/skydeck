@@ -7,15 +7,18 @@ import type {
   CustomPlatformEntry,
   DomainEntry,
   DomainRow,
+  GscOverview,
   ManagedAccount,
   MonitorStatus,
   MonitorTarget,
+  SeoHealthOverview,
   StorageBucketDetail,
   StorageObjectSample,
   StorageOverview,
   StorageSourceStatus,
   SupabaseProjectRow,
   SystemMetrics,
+  TrafficOverview,
   UsageReport,
   VercelProjectRow,
 } from '@skydeck/shared';
@@ -61,6 +64,16 @@ import {
   type StoredThreadsAuth,
 } from '../../server/src/providers/threads-api.js';
 import { getVercelProjects } from '../../server/src/providers/vercel.js';
+import {
+  clampTrafficDays,
+  recentTrafficDateKeys,
+  storedDailyTrafficSchema,
+  summarizeTrafficRecords,
+  trafficDailyObjectKey,
+  type StoredDailyTraffic,
+} from '../../server/src/providers/traffic.js';
+import { fetchGscOverview } from '../../server/src/providers/gsc.js';
+import { checkSeoHealth } from '../../server/src/providers/seo-health.js';
 import {
   inspectS3Bucket,
   listS3Buckets,
@@ -1841,6 +1854,67 @@ export function createWorkerApp(deps: WorkerAppDeps = {}) {
       return c.json({ ok: true, data: { value: acc.token }, fetchedAt: new Date().toISOString() });
     }
     return c.json({ ok: false, error: { code: 'bad_request', message: 'Permintaan tidak valid' } }, 400);
+  });
+
+  // Traffic (hastadewa.my.id first-party R2 analytics + Google Search Console + SEO Health)
+  app.get('/api/traffic', async (c) => {
+    const state = getState(c.env);
+    const config = await loadRuntimeConfig(c.env, state);
+    const days = clampTrafficDays(c.req.query('days'), 30);
+
+    return cachedJson<TrafficOverview>(c, `traffic:${days}`, config.cacheTtlMs, async () => {
+      const dateKeys = recentTrafficDateKeys(days);
+      const bucket = c.env.STATE_BUCKET;
+
+      const fetched = await Promise.all(
+        dateKeys.map(async (dateKey): Promise<StoredDailyTraffic | null> => {
+          const objectKey = trafficDailyObjectKey(dateKey);
+          try {
+            let raw: unknown = null;
+            if (bucket) {
+              const obj = await bucket.get(objectKey);
+              if (!obj) return null;
+              raw = await obj.json();
+            } else {
+              raw = await state.getJson<unknown>(objectKey, null);
+              if (!raw) return null;
+            }
+            const parsed = storedDailyTrafficSchema.safeParse(raw);
+            return parsed.success ? parsed.data : null;
+          } catch {
+            return null;
+          }
+        }),
+      );
+
+      const records = fetched.filter((item): item is StoredDailyTraffic => item !== null);
+      return summarizeTrafficRecords(records, dateKeys);
+    });
+  });
+
+  app.get('/api/traffic/gsc', async (c) => {
+    const state = getState(c.env);
+    const config = await loadRuntimeConfig(c.env, state);
+    const days = clampTrafficDays(c.req.query('days'), 28);
+
+    return cachedJson<GscOverview>(c, `traffic:gsc:${days}`, config.usageCacheTtlMs, () =>
+      fetchGscOverview({
+        ...(config.gscSiteUrl ? { siteUrl: config.gscSiteUrl } : {}),
+        ...(config.gscClientEmail ? { clientEmail: config.gscClientEmail } : {}),
+        ...(config.gscPrivateKey ? { privateKey: config.gscPrivateKey } : {}),
+        days,
+        fetchFn,
+      }),
+    );
+  });
+
+  app.get('/api/traffic/seo', async (c) => {
+    const state = getState(c.env);
+    const config = await loadRuntimeConfig(c.env, state);
+
+    return cachedJson<SeoHealthOverview>(c, 'traffic:seo', config.domainsCacheTtlMs, () =>
+      checkSeoHealth({ fetchFn }),
+    );
   });
 
   // System (Serverless Edge status — never polled repeatedly by client)

@@ -17,6 +17,9 @@ export interface WorkerBindings {
   R2_ACCESS_KEY_ID?: string;
   R2_SECRET_ACCESS_KEY?: string;
   TUMBUH_SUPABASE_REF?: string;
+  GSC_SITE_URL?: string;
+  GSC_CLIENT_EMAIL?: string;
+  GSC_PRIVATE_KEY?: string;
   CACHE_TTL_MS?: string;
   USAGE_CACHE_TTL_MS?: string;
   DOMAINS_CACHE_TTL_MS?: string;
@@ -37,6 +40,9 @@ export interface RuntimeConfig {
   r2AccessKeyId?: string;
   r2SecretAccessKey?: string;
   tumbuhSupabaseRef?: string;
+  gscSiteUrl?: string;
+  gscClientEmail?: string;
+  gscPrivateKey?: string;
   cacheTtlMs: number;
   usageCacheTtlMs: number;
   domainsCacheTtlMs: number;
@@ -53,6 +59,9 @@ export type ManagedEnvKey =
   | 'R2_ACCESS_KEY_ID'
   | 'R2_SECRET_ACCESS_KEY'
   | 'TUMBUH_SUPABASE_REF'
+  | 'GSC_SITE_URL'
+  | 'GSC_CLIENT_EMAIL'
+  | 'GSC_PRIVATE_KEY'
   | 'CACHE_TTL_MS'
   | 'USAGE_CACHE_TTL_MS'
   | 'DOMAINS_CACHE_TTL_MS'
@@ -142,6 +151,30 @@ export const WORKER_ENV_SPECS: readonly EnvFieldSpec[] = [
     read: (c) => c.tumbuhSupabaseRef ?? '',
   },
   {
+    key: 'GSC_SITE_URL',
+    label: 'Google Search Console Site URL',
+    group: 'platform',
+    secret: false,
+    description: 'Properti GSC domain utama (default sc-domain:hastadewa.my.id).',
+    read: (c) => c.gscSiteUrl ?? '',
+  },
+  {
+    key: 'GSC_CLIENT_EMAIL',
+    label: 'Google Search Console Service Account Email',
+    group: 'platform',
+    secret: false,
+    description: 'Email Service Account Google Cloud yang diberi akses Read di Google Search Console.',
+    read: (c) => c.gscClientEmail ?? '',
+  },
+  {
+    key: 'GSC_PRIVATE_KEY',
+    label: 'Google Search Console Private Key (PEM)',
+    group: 'platform',
+    secret: true,
+    description: 'Private key PKCS#8 dari JSON Service Account Google Cloud untuk autentikasi GSC API.',
+    read: (c) => c.gscPrivateKey ?? '',
+  },
+  {
     key: 'CACHE_TTL_MS',
     label: 'Cache Platform & Server (ms)',
     group: 'cache',
@@ -220,6 +253,9 @@ export async function loadRuntimeConfig(
     ...(pick('R2_ACCESS_KEY_ID') ? { r2AccessKeyId: pick('R2_ACCESS_KEY_ID') } : {}),
     ...(pick('R2_SECRET_ACCESS_KEY') ? { r2SecretAccessKey: pick('R2_SECRET_ACCESS_KEY') } : {}),
     ...(pick('TUMBUH_SUPABASE_REF') ? { tumbuhSupabaseRef: pick('TUMBUH_SUPABASE_REF') } : {}),
+    ...(pick('GSC_SITE_URL') ? { gscSiteUrl: pick('GSC_SITE_URL') } : {}),
+    ...(pick('GSC_CLIENT_EMAIL') ? { gscClientEmail: pick('GSC_CLIENT_EMAIL') } : {}),
+    ...(pick('GSC_PRIVATE_KEY') ? { gscPrivateKey: pick('GSC_PRIVATE_KEY') } : {}),
     cacheTtlMs: posInt(pick('CACHE_TTL_MS') || undefined, 300_000),
     usageCacheTtlMs: posInt(pick('USAGE_CACHE_TTL_MS') || undefined, 1_800_000),
     domainsCacheTtlMs: posInt(pick('DOMAINS_CACHE_TTL_MS') || undefined, 43_200_000),

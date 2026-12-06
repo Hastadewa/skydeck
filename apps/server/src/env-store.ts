@@ -15,6 +15,9 @@ export type ManagedEnvKey =
   | 'R2_ACCESS_KEY_ID'
   | 'R2_SECRET_ACCESS_KEY'
   | 'TUMBUH_SUPABASE_REF'
+  | 'GSC_SITE_URL'
+  | 'GSC_CLIENT_EMAIL'
+  | 'GSC_PRIVATE_KEY'
   | 'CACHE_TTL_MS'
   | 'USAGE_CACHE_TTL_MS'
   | 'DOMAINS_CACHE_TTL_MS'
@@ -135,6 +138,42 @@ export const MANAGED_ENV_SPECS: readonly EnvFieldSpec[] = [
     apply: (c, v) => {
       if (v) c.tumbuhSupabaseRef = v;
       else delete c.tumbuhSupabaseRef;
+    },
+  },
+  {
+    key: 'GSC_SITE_URL',
+    label: 'Google Search Console Site URL',
+    group: 'platform',
+    secret: false,
+    description: 'Properti GSC domain utama (default sc-domain:hastadewa.my.id).',
+    read: (c) => c.gscSiteUrl ?? '',
+    apply: (c, v) => {
+      if (v) c.gscSiteUrl = v;
+      else delete c.gscSiteUrl;
+    },
+  },
+  {
+    key: 'GSC_CLIENT_EMAIL',
+    label: 'Google Search Console Service Account Email',
+    group: 'platform',
+    secret: false,
+    description: 'Email Service Account Google Cloud yang diberi akses Read di Google Search Console.',
+    read: (c) => c.gscClientEmail ?? '',
+    apply: (c, v) => {
+      if (v) c.gscClientEmail = v;
+      else delete c.gscClientEmail;
+    },
+  },
+  {
+    key: 'GSC_PRIVATE_KEY',
+    label: 'Google Search Console Private Key (PEM)',
+    group: 'platform',
+    secret: true,
+    description: 'Private key PKCS#8 dari JSON Service Account Google Cloud untuk autentikasi GSC API.',
+    read: (c) => c.gscPrivateKey ?? '',
+    apply: (c, v) => {
+      if (v) c.gscPrivateKey = v;
+      else delete c.gscPrivateKey;
     },
   },
   {

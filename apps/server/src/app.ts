@@ -17,6 +17,7 @@ import { registerMonitors } from './routes/monitors.js';
 import { registerUsage } from './routes/usage.js';
 import { registerTumbuh } from './routes/tumbuh.js';
 import { registerLeads } from './routes/leads.js';
+import { registerTraffic } from './routes/traffic.js';
 import { registerCustomPlatforms } from './routes/platforms.js';
 import { registerStorage } from './routes/storage.js';
 import { registerAccounts } from './routes/accounts.js';
@@ -36,6 +37,7 @@ import { createUsageService, type UsageService } from './usage/index.js';
 import { createStorageService, type StorageService } from './storage/index.js';
 import { createTumbuhService, type TumbuhService } from './providers/tumbuh.js';
 import type { TumbuhCrmStore } from './providers/tumbuh-crm.js';
+import { createR2S3TrafficService, type TrafficService } from './providers/traffic.js';
 
 export interface BuildAppOptions {
   config: Config;
@@ -52,6 +54,7 @@ export interface BuildAppOptions {
   usage?: UsageService;
   tumbuh?: TumbuhService;
   tumbuhCrm?: TumbuhCrmStore;
+  traffic?: TrafficService;
   envFile?: string;
   webDist?: string;
 }
@@ -140,6 +143,9 @@ export function buildApp(opts: BuildAppOptions): FastifyInstance {
     leadsFile: config.threadsLeadsFile || './threads-leads.json',
     authFile: config.threadsAuthFile || './threads-auth.json',
   });
+
+  const traffic = opts.traffic ?? createR2S3TrafficService(config);
+  registerTraffic(app, { config, cache, traffic });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof UpstreamError) {

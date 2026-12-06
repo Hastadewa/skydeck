@@ -559,6 +559,103 @@ export interface ThreadsPostReply {
   hideStatus?: string;
 }
 
+export type TrafficDeviceKind = 'mobile' | 'tablet' | 'desktop';
+
+export interface TrafficRankedItem {
+  label: string;
+  count: number;
+}
+
+export interface TrafficDailyPoint {
+  date: string;
+  pageviews: number;
+  uniqueVisitors: number;
+  ctaClicks: number;
+  paths: Record<string, number>;
+  referrers: Record<string, number>;
+  devices: Record<TrafficDeviceKind, number>;
+  countries: Record<string, number>;
+  events: Record<string, number>;
+  updatedAt: string | null;
+}
+
+export interface TrafficOverview {
+  site: string;
+  days: number;
+  totals: {
+    pageviews: number;
+    uniqueVisitors: number;
+    ctaClicks: number;
+    todayPageviews: number;
+    todayVisitors: number;
+  };
+  topPaths: TrafficRankedItem[];
+  topReferrers: TrafficRankedItem[];
+  devices: Record<TrafficDeviceKind, number>;
+  countries: TrafficRankedItem[];
+  events: TrafficRankedItem[];
+  daily: TrafficDailyPoint[];
+  lastUpdatedAt: string | null;
+}
+
+export interface GscQueryRow {
+  query: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+export interface GscPageRow {
+  page: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+export interface GscDailyPoint {
+  date: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+
+export interface GscOverview {
+  configured: boolean;
+  siteUrl: string;
+  days: number;
+  totals: {
+    clicks: number;
+    impressions: number;
+    ctr: number;
+    position: number;
+  };
+  topQueries: GscQueryRow[];
+  topPages: GscPageRow[];
+  daily: GscDailyPoint[];
+  error?: string | null;
+}
+
+export type SeoCheckStatus = 'ok' | 'warn' | 'error';
+
+export interface SeoCheckItem {
+  id: string;
+  label: string;
+  status: SeoCheckStatus;
+  detail: string;
+  url?: string;
+}
+
+export interface SeoHealthOverview {
+  domain: string;
+  checkedAt: string;
+  gscVerificationFound: boolean;
+  sitemapUrls: string[];
+  checks: SeoCheckItem[];
+}
+
 export type ApiResponse<T> =
   | { ok: true; data: T; fetchedAt: string }
   | { ok: false; error: { code: string; message: string } };

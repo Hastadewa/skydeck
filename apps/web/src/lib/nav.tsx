@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   Gauge,
   Globe,
   HardDrive,
@@ -14,6 +15,7 @@ export type SectionPath =
   | '/dashboard'
   | '/platforms'
   | '/leads'
+  | '/traffic'
   | '/domains'
   | '/storage'
   | '/server'
@@ -30,6 +32,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/platforms', label: 'Platform', icon: Layers },
   { to: '/leads', label: 'Leads', icon: Radar },
+  { to: '/traffic', label: 'Traffic', icon: BarChart3 },
   { to: '/domains', label: 'Domain', icon: Globe },
   { to: '/storage', label: 'Storage', icon: HardDrive },
   { to: '/server', label: 'Server', icon: Server },

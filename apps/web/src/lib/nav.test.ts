@@ -6,6 +6,7 @@ describe('sectionLabel', () => {
     expect(sectionLabel('/dashboard')).toBe('Dashboard');
     expect(sectionLabel('/platforms')).toBe('Platform');
     expect(sectionLabel('/leads')).toBe('Leads');
+    expect(sectionLabel('/traffic')).toBe('Traffic');
     expect(sectionLabel('/platform/tumbuh')).toBe('Platform / Tumbuh');
     expect(sectionLabel('/domains')).toBe('Domain');
     expect(sectionLabel('/storage')).toBe('Storage');

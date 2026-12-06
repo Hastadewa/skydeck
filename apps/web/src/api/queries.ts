@@ -8,9 +8,11 @@ import type {
   DomainHealthCheck,
   DomainRow,
   EnvOverview,
+  GscOverview,
   ManagedAccount,
   MonitorStatus,
   MonitorTarget,
+  SeoHealthOverview,
   StorageOverview,
   SupabaseProjectDetail,
   SupabaseProjectRow,
@@ -25,6 +27,7 @@ import type {
   ThreadsLeadStatus,
   ThreadsOwnPost,
   ThreadsPostReply,
+  TrafficOverview,
   TumbuhCrmMap,
   TumbuhCrmRecord,
   TumbuhCrmStatus,
@@ -79,6 +82,11 @@ const ENDPOINTS = {
     key: 'leads/threads/status',
     path: '/api/leads/threads/status',
     staleTime: 60_000,
+  },
+  trafficSeo: {
+    key: 'traffic/seo',
+    path: '/api/traffic/seo',
+    staleTime: THIRTY_MINUTES_MS,
   },
 } as const satisfies Record<string, ApiEndpointConfig>;
 
@@ -470,6 +478,28 @@ export function useDeleteMonitor() {
 
 export function useThreadsLeads(): ApiQuery<ThreadsLeadsState> {
   return shape(ENDPOINTS.leads, useApi<ThreadsLeadsState>(ENDPOINTS.leads));
+}
+
+export function useTraffic(days: number): ApiQuery<TrafficOverview> {
+  const endpoint: ApiEndpointConfig = {
+    key: `traffic:${days}`,
+    path: `/api/traffic?days=${days}`,
+    staleTime: FIVE_MINUTES_MS,
+  };
+  return shape(endpoint, useApi<TrafficOverview>(endpoint));
+}
+
+export function useTrafficGsc(days: number): ApiQuery<GscOverview> {
+  const endpoint: ApiEndpointConfig = {
+    key: `traffic/gsc:${days}`,
+    path: `/api/traffic/gsc?days=${days}`,
+    staleTime: THIRTY_MINUTES_MS,
+  };
+  return shape(endpoint, useApi<GscOverview>(endpoint));
+}
+
+export function useTrafficSeo(): ApiQuery<SeoHealthOverview> {
+  return shape(ENDPOINTS.trafficSeo, useApi<SeoHealthOverview>(ENDPOINTS.trafficSeo));
 }
 
 export function useAddThreadsLead() {

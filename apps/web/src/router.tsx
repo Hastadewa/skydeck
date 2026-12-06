@@ -6,6 +6,7 @@ import { serverRoute } from './routes/server.js';
 import { kuotaRoute } from './routes/kuota.js';
 import { platformsRoute } from './routes/platforms.js';
 import { leadsRoute } from './routes/leads.js';
+import { trafficRoute } from './routes/traffic.js';
 import { tumbuhRoute } from './routes/tumbuh.js';
 import { vercelRoute } from './routes/vercel.js';
 import { supabaseRoute } from './routes/supabase.js';
@@ -40,6 +41,7 @@ const routeTree = rootRoute.addChildren([
   platformAliasRoute,
   platformsRoute,
   leadsRoute,
+  trafficRoute,
   tumbuhRoute,
   vercelRoute,
   supabaseRoute,

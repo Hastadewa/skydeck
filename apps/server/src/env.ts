@@ -44,6 +44,9 @@ export interface Config {
   threadsAuthFile?: string;
   tumbuhSupabaseRef?: string;
   tumbuhCacheTtlMs?: number;
+  gscSiteUrl?: string;
+  gscClientEmail?: string;
+  gscPrivateKey?: string;
   authUsername: string;
   authPasswordHash: string;
   authSecret: string;
@@ -97,6 +100,9 @@ export function loadConfig(raw: NodeJS.ProcessEnv = process.env): Config {
       ? { tumbuhSupabaseRef: raw.TUMBUH_SUPABASE_REF.trim() }
       : {}),
     tumbuhCacheTtlMs: env.TUMBUH_CACHE_TTL_MS,
+    ...(raw.GSC_SITE_URL?.trim() ? { gscSiteUrl: raw.GSC_SITE_URL.trim() } : {}),
+    ...(raw.GSC_CLIENT_EMAIL?.trim() ? { gscClientEmail: raw.GSC_CLIENT_EMAIL.trim() } : {}),
+    ...(raw.GSC_PRIVATE_KEY?.trim() ? { gscPrivateKey: raw.GSC_PRIVATE_KEY.trim() } : {}),
     authUsername: raw.AUTH_USERNAME!,
     authPasswordHash: raw.AUTH_PASSWORD_HASH!,
     authSecret: raw.AUTH_SECRET!,
